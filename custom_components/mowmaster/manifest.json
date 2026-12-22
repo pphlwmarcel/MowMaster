@@ -1,7 +1,7 @@
 {
   "domain": "mowmaster",
   "name": "MowMaster",
-  "categories": ["garden_plants", "automation"],
+  "categories": ["garden_plants"],
   "codeowners": ["@pphlwmarcel"],
   "config_flow": true,
   "dependencies": ["weather", "lawn_mower"],
