@@ -28,6 +28,7 @@ jobs:
           format: 'json'
           output: 'trivy-secrets.json'
           exit-code: '0'
+          cache: 'false'
 
       # 2. Bandit prüft deinen eigenen Python-Code auf Sicherheitsmuster
       - name: Set up Python
