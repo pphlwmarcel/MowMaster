@@ -1,0 +1,129 @@
+name: MowMaster Security Scan
+
+on:
+  schedule:
+    # Jeden Montag um 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch: # Manuelles Auslösen im Reiter "Actions"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 1. Trivy prüft auf versehentlich eingecheckte Secrets (Tokens, Passwörter, Keys)
+      - name: Trivy Secret Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'secret'
+          severity: 'CRITICAL,HIGH'
+          format: 'json'
+          output: 'trivy-secrets.json'
+          exit-code: '0'
+
+      # 2. Bandit prüft deinen eigenen Python-Code auf Sicherheitsmuster
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Bandit (Python SAST)
+        run: |
+          pip install bandit
+          bandit -r custom_components/ -f json -o bandit-report.json --severity-level medium || true
+
+      # 3. Ergebnisse zusammenführen & dedupliziertes Sammel-Issue verwalten
+      - name: Manage Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const findings = [];
+
+            // Bandit-Funde auslesen
+            if (fs.existsSync('bandit-report.json')) {
+              const bandit = JSON.parse(fs.readFileSync('bandit-report.json', 'utf8'));
+              if (bandit.results) {
+                for (const r of bandit.results) {
+                  findings.push(
+                    `| **${r.test_id}** | Bandit (Code) | ${r.issue_severity} | \`${r.filename}:${r.line_number}\` | ${r.issue_text} |`
+                  );
+                }
+              }
+            }
+
+            // Trivy-Secret-Funde auslesen
+            if (fs.existsSync('trivy-secrets.json')) {
+              const trivy = JSON.parse(fs.readFileSync('trivy-secrets.json', 'utf8'));
+              if (trivy.Results) {
+                for (const target of trivy.Results) {
+                  if (target.Secrets) {
+                    for (const s of target.Secrets) {
+                      findings.push(
+                        `| **${s.RuleID}** | Trivy (Secret) | ${s.Severity} | \`${target.Target}:${s.StartLine}\` | ${s.Title} |`
+                      );
+                    }
+                  }
+                }
+              }
+            }
+
+            // Nach bestehendem offenen Sammel-Issue suchen
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'automated-security-scan'
+            });
+
+            const existingIssue = issues.data.length > 0 ? issues.data[0] : null;
+
+            if (findings.length > 0) {
+              const tableHeader = '| ID | Scanner | Schweregrad | Datei / Zeile | Beschreibung |\n|---|---|---|---|---|\n';
+              const body = `### 🚨 Sicherheitsfunde in MowMaster\n\n` +
+                           `*Geprüft am: ${new Date().toISOString().replace('T', ' ').substring(0, 19)} UTC*\n\n` +
+                           tableHeader +
+                           findings.join('\n') +
+                           `\n\n> *Hinweis: Dieses Issue wird beim nächsten Lauf automatisch aktualisiert oder geschlossen, sobald nichts mehr gefunden wird.*`;
+
+              const title = `🚨 Sicherheitsprüfung MowMaster (${findings.length} Befunde)`;
+
+              if (existingIssue) {
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existingIssue.number,
+                  title: title,
+                  body: body
+                });
+              } else {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: title,
+                  body: body,
+                  labels: ['security', 'automated-security-scan']
+                });
+              }
+            } else if (existingIssue) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingIssue.number,
+                body: '✅ **Alles sauber:** Weder Bandit noch der Secret-Scan haben offene Befunde gemeldet. Issue wird automatisch geschlossen.'
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingIssue.number,
+                state: 'closed'
+              });
+            }
