@@ -44,6 +44,7 @@ SCHEMA_SET_MOISTURE_SCORE = vol.Schema(
     }
 )
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the MowMaster integration from configuration.yaml (not used, purely UI config)."""
