@@ -4,130 +4,132 @@
 [![Version](https://img.shields.io/badge/version-0.2.10-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Der intelligente Rasenmähroboter-Slot- und Wachstums-Controller für Home Assistant.**
+**English** | [Deutsch](README.de.md)
 
-MowMaster macht jeden handelsüblichen Mähroboter smarter. Anstelle von starren Wochenzeitplänen ermittelt MowMaster anhand von **biologischem Rasenwachstum (GDD & Standort-Photoperiode)** und **physikalischer Rasenfeuchte-Bilanzierung**, *wie viel* dein Rasen heute wirklich gemäht werden muss und *wann* das perfekte Zeitfenster (trockener Halm, kein Hitzestress, kein Frost, aktiver Tierschutz) vorliegt.
+**The intelligent robotic lawn mower slot and growth controller for Home Assistant.**
+
+MowMaster makes any standard robotic lawn mower smarter. Instead of fixed weekly schedules, it combines **biological turfgrass growth (GDD & location-based photoperiod)** with a **physical lawn surface moisture balance** to determine *how much* your lawn actually needs to be mowed today and *when* the right window is open (dry grass blades, no heat stress, no frost, active wildlife protection).
 
 ---
 
-## 🌟 Highlights & Architektur
+## 🌟 Highlights & Architecture
 
-### 1. Universell & Herstellerunabhängig
-Steuert jeden Mähroboter über die offizielle Home Assistant `lawn_mower`-Plattform (z.B. Worx Landroid, Dreame, Segway Navimow, Gardena, Husqvarna Automower, Ecovacs Goat, Roborock, Bosch Indego, Mammotion Luba u.v.m.).
+### 1. Universal & Brand-Agnostic
+Controls any mower exposed through Home Assistant's `lawn_mower` platform (e.g. Worx Landroid, Dreame, Segway Navimow, Gardena, Husqvarna Automower, Ecovacs Goat, Roborock, Bosch Indego, Mammotion Luba, and more).
 
-### 2. Einsteigerfreundlich & Pro-Konfiguration nach Maß
-* **Basis-Modus:** Wähle lediglich deinen Mähroboter (`lawn_mower.*`), deine Wetter-Entität (`weather.*`), die Rasenfläche ($m^2$) und das Navigationsprinzip (*Chaos* oder *Systematisch in Bahnen*). MowMaster arbeitet sofort vollautomatisch mit physikalisch sinnvollen Standardwerten.
-* **Pro-Modus (direkt beim Setup oder jederzeit über „Konfigurieren“):** Binde eigene Sensoren deiner lokalen Wetterstation, Bodenfeuchtesensoren, Sonnensensoren (Differenztemperatur / Pyranometer), Regensensoren oder DWD-Regenradar ein und passe alle Grenzwerte feingranular an.
+### 2. Simple Setup & Optional Pro Configuration
+* **Basic mode:** Pick your mower (`lawn_mower.*`), weather provider (`weather.*`), lawn area ($m^2$), and navigation style (*Random* or *Systematic lanes*). MowMaster runs immediately with sensible physical defaults.
+* **Pro mode (during setup or anytime via Configure):** Wire up local weather station sensors, soil moisture sensors, solar sensors (differential temperature / pyranometer / binary), rain gauges, or rain radar sensors and fine-tune every threshold.
 
-### 3. Zwei-Säulen-Berechnung
+### 3. Two-Pillar Calculation
 
-#### 🌱 Säule 1: Biologische Wachstums-Engine & Tagesmähbudget
-* **Growing Degree Days (GDD):** Berechnet die täglichen Wachstumsgradtage ($T_{\text{base}} = 6\,^\circ\text{C}$, $T_{\text{cap}} = 28\,^\circ\text{C}$) aus Wettervorhersage (`weather.get_forecasts`) und real gemessenen Tages-Min/Max-Temperaturen inklusive biologischer C3-Rasen-Optimumkurve ($16\text{–}22\,^\circ\text{C}$).
-* **Weltweite astronomische Standort-Photoperiode:** Berechnet anhand des in Home Assistant hinterlegten Breitengrads (`latitude`) und des Kalendertags exakt die astronomische Tageslänge und den phänologischen Jahreszeit-Trend (funktioniert weltweit auf Nord- und Südhalbkugel). Im Spätherbst und Winter geht das Mähbudget dadurch automatisch in die Winterruhe (`0 min`).
-* **Düngung & Bewässerung:** Berücksichtigt den Wachstumsschub nach einer Rasendüngung (mit 28-tägiger exponentieller Abklingkurve) sowie Bodenfeuchte bzw. regelmäßige Sommerbewässerung.
+#### 🌱 Pillar 1: Biological Growth Engine & Daily Budget
+* **Growing Degree Days (GDD):** Computes daily GDD ($T_{\text{base}} = 6\,^\circ\text{C}$, $T_{\text{cap}} = 28\,^\circ\text{C}$) from weather forecasts (`weather.get_forecasts`) and observed daily min/max temperatures using a C3 cool-season turfgrass optimum curve ($16\text{–}22\,^\circ\text{C}$).
+* **Worldwide Astronomical Photoperiod:** Uses Home Assistant's configured `latitude` and the day of year to calculate exact daylight hours and seasonal trend (works in both Northern and Southern hemispheres). In late autumn and winter, the daily budget drops to `0 min` automatically.
+* **Fertilization & Irrigation:** Accounts for the post-fertilization growth boost (exponential decay, tapering off after 45 days) as well as soil moisture or regular summer irrigation.
 
-#### ☀️ Säule 2: Physikalisches Feuchtemodell & Slot-Finder
-Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Schutzregeln grünes Licht geben:
-* **Trockener Rasenhalm:** Kombinierte Prüfung aus **Taupunktspreizung** ($T - T_{\text{dew}} \ge 2{,}5\,^\circ\text{C}$) und dem **Rasenfeuchte-Konto** (`moisture_score < 3.0 pts`).
-* **Eigenes physikalisches Nässe-Konto:** Falls kein externer Nässe-Helper hinterlegt ist, bilanziert MowMaster fortlaufend die **Befeuchtungsrate** (Regen, Nebel, nächtliche Taukondensation am Halm) gegen die **Abtrocknungsrate** (Dampfdruckdefizit, Windgeschwindigkeit, Sonnenstand und Solarstrahlung).
-* **Vorausschauender Regenschutz:** Sofortiger Stopp bei aktivem Regen sowie vorausschauendes Heimsenden vor eintreffenden Regenfronten über ein Regenradar (Minuten-Countdown, Niederschlagsmenge in $\text{mm}$ oder Regenwahrscheinlichkeit in $\%$).
-* **Kälte- & Hitzeschutz:** Kein Mähen bei Kälte ($< 9\,^\circ\text{C}$, Schutz vor gebrochenen/gefrorenen Halmen) oder extremer Hitze ($\ge 28\,^\circ\text{C}$, Schutz vor Rasenverbrennung).
-* **Tageslicht-Schutz:** Kein Mähen, solange die Sonne unter dem Horizont steht (der optimale Morgenstart ergibt sich physikalisch aus Taupunktspreizung, Feuchtekonto, Mindesttemperatur und Igelschutz-Nachlauf).
-* **Igelschutz & Ruhezeiten:** Kein Mähen zwischen Sonnenuntergang und Sonnenaufgang (inkl. einstellbarer Vor-/Nachlaufzeiten zum Schutz dämmerungsaktiver Kleintiere) sowie innerhalb definierter Ruhezeiten. Ein laufender Mäher wird bei Beginn von Regen, Hitze, Igelschutz oder Ruhezeit automatisch zurückgerufen.
-* **Automatische Einheiten-Normalisierung:** Unterstützt `°C`/`°F`/`K` (inkl. Differenztemperaturen `°C`/`°F` für Sonnensensoren), Wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`), Niederschlag (`mm`, `in`) sowie Solarstrahlung (`W/m²`) und Beleuchtungsstärke (`lx`/`lux`, automatisch nach `W/m²` umgerechnet).
+#### ☀️ Pillar 2: Physical Moisture Model & Slot Finder
+Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active protection rules are clear:
+* **Dry grass blades:** Combined check of **dew point spread** ($T - T_{\text{dew}} \ge 2.5\,^\circ\text{C}$) and the **moisture account** (`moisture_score < 3.0 pts`).
+* **Built-in moisture balance:** When no external wetness helper is configured, MowMaster continuously balances the **wetting rate** (rain, fog, nocturnal dew condensation) against the **drying rate** (vapor pressure deficit, wind speed, solar elevation, and radiation).
+* **Predictive rain protection:** Stops immediately during rain and recalls the mower ahead of approaching rain fronts via a rain radar sensor (timestamp, DWD-style forecast list, countdown in minutes, precipitation in $\text{mm}$, or probability in $\%$).
+* **Cold & heat protection:** Blocks mowing in cold weather ($< 9\,^\circ\text{C}$, protecting frost-prone blades) and extreme heat ($\ge 28\,^\circ\text{C}$, preventing turf stress).
+* **Daylight protection:** Blocks mowing while the sun is below the horizon (the morning start emerges physically from dew spread, moisture balance, minimum temperature, and wildlife sunrise offset).
+* **Wildlife protection & quiet hours:** Prevents mowing between sunset and sunrise (with configurable dawn/dusk offsets to protect hedgehogs and nocturnal wildlife) as well as during configured quiet hours. A running mower is automatically recalled when rain, heat, wildlife protection, or quiet hours begin.
+* **Automatic unit normalization:** Supports `°C`/`°F`/`K` (including `°C`/`°F` temperature deltas for solar differential sensors), wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`), precipitation (`mm`, `in`), and solar irradiance (`W/m²`) or illuminance (`lx`/`lux`, automatically converted to `W/m²`).
 
-### 4. Intelligentes Laufzeit-, Zyklus- & Kanten-Management
-* **Anti-Overmowing (Early Recall):** Holt überdimensionierte Mäher auf kleinen Flächen nach Erreichen des täglichen Mähbudgets (oder der maximalen Einzellaufzeit) vorzeitig in die Ladestation zurück.
-* **Multi-Cycle:** Schickt kleinere Mäher auf großen Rasenflächen nach dem Zwischenladen automatisch erneut los, bis das Tagesbudget abgearbeitet ist.
-* **Automatisches Kantenmähen:** Unterstützt ein festes Intervall (z.B. jeder 3. Start) oder das manuelle Vorwählen für die nächste Ausfahrt – inklusive Unterstützung für herstellerspezifische Dienste (wie `landroid_cloud.ots`).
+### 4. Runtime, Multi-Cycle & Edge Management
+* **Early recall (anti-overmowing):** Docks oversized mowers on small lawns as soon as the daily target budget or max single-session runtime is reached.
+* **Multi-cycle:** Dispatches smaller mowers on larger lawns again after recharging until the daily budget is complete.
+* **Automated edge cutting:** Supports fixed intervals (e.g. every 3rd run) or queuing an edge cut for the next run, including brand-specific services (such as `landroid_cloud.ots`).
 
 ---
 
 ## 📦 Installation
 
-### Voraussetzungen
-* **Home Assistant:** Mindestens `2025.11.0` (inline `brand/`-Icons werden ab `2026.3` nativ angezeigt).
+### Requirements
+* **Home Assistant:** `2025.11.0` or newer (inline `brand/` icons render natively starting in `2026.3`).
 
-### Option A: Über HACS (Empfohlen)
-1. Öffne **HACS** in Home Assistant.
-2. Klicke oben rechts auf das Drei-Punkte-Menü $\rightarrow$ **Benutzerdefinierte Repositories**.
-3. Füge die URL `https://github.com/pphlwmarcel/MowMaster` in das Feld *Repository* ein und wähle als Typ **Integration** (bzw. *Kategorie: Integration*).
-4. Suche in HACS nach **MowMaster**, klicke auf **Herunterladen** und starte Home Assistant neu.
+### Option A: HACS (Recommended)
+1. Open **HACS** in Home Assistant.
+2. Open the three-dot menu in the top right $\rightarrow$ **Custom repositories**.
+3. Add `https://github.com/pphlwmarcel/MowMaster` and select category **Integration**.
+4. Search for **MowMaster**, click **Download**, and restart Home Assistant.
 
-### Option B: Manuelle Installation
-1. Kopiere den Ordner `custom_components/mowmaster` aus diesem Repository in dein Home Assistant Konfigurationsverzeichnis unter `/config/custom_components/mowmaster`.
-2. Starte Home Assistant neu.
-
----
-
-## ⚙️ Einrichtung & Konfiguration
-
-1. Gehe in Home Assistant zu **Einstellungen $\rightarrow$ Geräte & Dienste $\rightarrow$ Integration hinzufügen**.
-2. Suche nach **MowMaster**.
-3. **Grundeinrichtung:**
-   * **Mähroboter-Entität:** Dein `lawn_mower.*`
-   * **Wetterdienst-Entität:** Dein `weather.*` (z.B. DWD, Met.no, OpenWeatherMap)
-   * **Rasenfläche ($m^2$):** Netto-Rasenfläche in Quadratmetern
-   * **Navigationsprinzip:** *Chaos-Prinzip / Begrenzungskabel* ($\approx 50\,\text{m}^2/\text{h}$) oder *Systematisch in Bahnen (RTK / LiDAR / Kamera)* ($\approx 120\,\text{m}^2/\text{h}$)
-   * **Rasen wird im Sommer regelmäßig bewässert:** Verhindert die sommerliche Trockenheits-Drosselung des Wachstumsindex, wenn kein Bodenfeuchtesensor vorhanden ist.
-   * **Erweiterte Pro-Einstellungen konfigurieren:** Wenn aktiviert, führt dich der Assistent sofort durch die 3 Experten-Schritte (Sensoren, Grenzwerte, Laufzeit/Kantenschnitt).
-   * **Automatische Sensor-Erkennung (Auto-Discovery):** Begleit-Sensoren deiner Mäher- und Wetter-Integration (z.B. Regensensor des Mähers, Akku-Sensor, DWD-Taupunkt, DWD-Regenradar, Niederschlag und Wind) werden automatisch erkannt, in den Pro-Optionen sichtbar vorausgefüllt und können jederzeit durch eigene lokale Sensoren überschrieben oder geleert werden.
-   * **Flexible Sonnensensor-Unterstützung (Exklusiv-Auswahl):** In den Pro-Optionen kann wahlweise ein **Differenztemperatur-Sensor (°C)** (inkl. frei einstellbarem Schwellenwert ab wann direkte Sonne statt diffuser Bewölkung vorliegt, Standard $10\,^\circ\text{C}$), ein **Solarstrahlungssensor ($\text{W/m}^2$ / Lux)** oder ein **Binärer Sonnensensor (`on`/`off`)** hinterlegt werden.
-4. **Spätere Anpassung:** Über den Button **Konfigurieren** in der Integration können jederzeit alle **Grundeinstellungen** sowie sämtliche **Pro-Optionen** angepasst oder optionale Sensoren wieder entfernt werden.
+### Option B: Manual Installation
+1. Copy `custom_components/mowmaster` from this repository to `/config/custom_components/mowmaster` in your Home Assistant config directory.
+2. Restart Home Assistant.
 
 ---
 
-## 📊 Entitäten-Übersicht (25 Entitäten)
+## ⚙️ Setup & Configuration
 
-### Binäre Sensoren (`binary_sensor`)
-| Entität | Beschreibung |
+1. Go to **Settings $\rightarrow$ Devices & services $\rightarrow$ Add integration** in Home Assistant.
+2. Search for **MowMaster**.
+3. **Initial setup:**
+   * **Lawn mower entity:** Your `lawn_mower.*`
+   * **Weather provider entity:** Your `weather.*` (e.g. DWD, Met.no, OpenWeatherMap)
+   * **Lawn area ($m^2$):** Net lawn area in square meters
+   * **Navigation style:** *Chaos / Boundary wire* ($\approx 50\,\text{m}^2/\text{h}$) or *Systematic lanes (RTK / LiDAR / Camera)* ($\approx 120\,\text{m}^2/\text{h}$)
+   * **Regular summer irrigation:** Prevents summer drought throttling of the growth index when no soil moisture sensor is configured.
+   * **Configure advanced Pro settings:** Walks directly through the 3 optional expert steps (sensors, thresholds, runtime/edge cutting).
+   * **Companion sensor auto-discovery:** Companion entities from your mower and weather integrations (e.g. hardware rain sensor, battery sensor, dew point, rain radar, precipitation, and wind) are detected automatically, pre-filled in Pro options, and can be overridden or cleared anytime.
+   * **Flexible solar sensor input (exclusive choice):** Choose either a **differential temperature sensor (`°C` / `°F`)** (configurable direct-sun threshold, default $10\,^\circ\text{C}$), a **solar radiation / illuminance sensor ($\text{W/m}^2$ / lx)**, or a **binary sun sensor (`on`/`off`)**.
+4. **Later adjustments:** Use **Configure** on the integration card to adjust any **Basic** or **Pro** setting or clear optional sensors at any time.
+
+---
+
+## 📊 Entities (25 Entities)
+
+### Binary Sensors (`binary_sensor`)
+| Entity | Description |
 | :--- | :--- |
-| `binary_sensor.<name>_mowing_permitted` | **Master-Mähfreigabe** (`on` = alle Bedingungen optimal & Mähbedarf vorhanden). Enthält detaillierte Diagnose-Attribute (`blocking_reasons`, `moisture_score`, `target_daily_minutes` etc.). |
-| `binary_sensor.<name>_rain_moisture_blocked` | `on`, wenn es regnet, Regen bevorsteht, der Rasen noch nass ist oder die Taupunktspreizung zu gering ist. |
-| `binary_sensor.<name>_heat_blocked` | `on`, wenn die Temperatur die Hitzeschutz-Grenze (Standard $28\,^\circ\text{C}$) erreicht oder überschreitet. |
-| `binary_sensor.<name>_cold_blocked` | `on`, wenn die Temperatur unter der Mindest-Mähtemperatur (Standard $9\,^\circ\text{C}$) liegt. |
-| `binary_sensor.<name>_wildlife_blocked` | `on`, wenn der Igelschutz (Nacht & Dämmerungspuffer vor Sonnenuntergang / nach Sonnenaufgang) greift. |
-| `binary_sensor.<name>_quiet_hours_blocked` | `on`, während die konfigurierte Ruhezeit (z.B. 20:00–08:00 Uhr) aktiv ist. |
-| `binary_sensor.<name>_seasonal_time_blocked` | `on`, solange die Sonne unter dem Horizont steht (Tageslicht-Blockade vor Sonnenaufgang / nach Sonnenuntergang). |
-| `binary_sensor.<name>_growth_dormant_blocked` | `on`, wenn aufgrund von Kälte oder kurzen Wintertagen aktuell kein biologisches Rasenwachstum stattfindet (Winterruhe). |
-| `binary_sensor.<name>_battery_blocked` | `on`, wenn der Akkustand des Mähers unter der konfigurierten Start-Mindestgrenze liegt. |
+| `binary_sensor.<name>_mowing_permitted` | **Master mowing permission** (`on` = all conditions clear & mowing budget remaining). Exposes diagnostic attributes (`blocking_reasons`, `moisture_score`, `target_daily_minutes`, etc.). |
+| `binary_sensor.<name>_rain_moisture_blocked` | `on` when raining, rain is approaching, the turf is wet, or dew spread is too low. |
+| `binary_sensor.<name>_heat_blocked` | `on` when temperature reaches or exceeds the heat protection limit (default $28\,^\circ\text{C}$). |
+| `binary_sensor.<name>_cold_blocked` | `on` when temperature is below the minimum mowing temperature (default $9\,^\circ\text{C}$). |
+| `binary_sensor.<name>_wildlife_blocked` | `on` during hedgehog protection (night and dusk/dawn offsets around sunrise and sunset). |
+| `binary_sensor.<name>_quiet_hours_blocked` | `on` during configured quiet hours (e.g. 20:00–08:00). |
+| `binary_sensor.<name>_seasonal_time_blocked` | `on` while the sun is below the horizon (before sunrise / after sunset). |
+| `binary_sensor.<name>_growth_dormant_blocked` | `on` when grass growth is dormant due to cold or short winter days. |
+| `binary_sensor.<name>_battery_blocked` | `on` when the mower battery is below the configured minimum start level. |
 
-### Sensoren (`sensor`)
-| Entität | Einheit | Beschreibung |
+### Sensors (`sensor`)
+| Entity | Unit | Description |
 | :--- | :---: | :--- |
-| `sensor.<name>_mow_urgency` | `%` | Aktuelle Mähdringlichkeit heute (0–100 %). |
-| `sensor.<name>_growth_index` | `x` | Biologischer Wachstumsfaktor (inkl. Attributen `growing_degree_days`, `season_factor`, `daylight_hours`, `latitude`). |
-| `sensor.<name>_dew_spread` | `°C` | Aktuelle Taupunktspreizung ($T - T_{\text{dew}}$). |
-| `sensor.<name>_dew_point` | `°C` | Berechneter (Magnus-Tetens) oder lokal gemessener Taupunkt. |
-| `sensor.<name>_moisture_score` | `pts` | Aktuelles Rasenfeuchte-Konto (`0` = trocken, `100` = gesättigt). |
-| `sensor.<name>_drying_rate` | `pts/h` | Aktuelle physikalische Abtrocknungsrate des Rasens. |
-| `sensor.<name>_wetting_rate` | `pts/h` | Aktuelle physikalische Befeuchtungsrate durch Regen, Nebel oder Tau. |
-| `sensor.<name>_remaining_budget` | `min` | Heute noch verbleibende Soll-Mähzeit. |
-| `sensor.<name>_mowed_today` | `min` | Heute bereits absolvierte Mähzeit (übersteht HA-Neustarts; `unavailable`/`unknown` starten oder beenden keine Session, nach Downtime geparkte Mäher schließen die wiederhergestellte Session automatisch). |
-| `sensor.<name>_days_since_fertilized` | `d` | Vergangene Tage seit der letzten eingetragenen Rasendüngung. |
+| `sensor.<name>_mow_urgency` | `%` | Current mowing urgency for today (0–100%). |
+| `sensor.<name>_growth_index` | `x` | Biological growth multiplier (attributes: `growing_degree_days`, `season_factor`, `daylight_hours`, `latitude`). |
+| `sensor.<name>_dew_spread` | `°C` | Current dew point spread ($T - T_{\text{dew}}$). |
+| `sensor.<name>_dew_point` | `°C` | Calculated (Magnus-Tetens) or locally measured dew point. |
+| `sensor.<name>_moisture_score` | `pts` | Current surface moisture balance (`0` = dry, `100` = saturated). |
+| `sensor.<name>_drying_rate` | `pts/h` | Current physical surface drying rate. |
+| `sensor.<name>_wetting_rate` | `pts/h` | Current physical surface wetting rate from rain, fog, or dew. |
+| `sensor.<name>_remaining_budget` | `min` | Remaining target mowing minutes for today. |
+| `sensor.<name>_mowed_today` | `min` | Minutes already mowed today (survives HA restarts; `unavailable`/`unknown` neither start nor end a session, and sessions restored after a mower docked during downtime close automatically on the first real non-mowing state). |
+| `sensor.<name>_days_since_fertilized` | `d` | Days elapsed since the last recorded fertilization. |
 
-### Schalter (`switch`)
-| Entität | Beschreibung |
+### Switches (`switch`)
+| Entity | Description |
 | :--- | :--- |
-| `switch.<name>_auto_mow` | **Autonome Mähsteuerung:** Wenn aktiv, startet MowMaster den Mäher bei Freigabe automatisch und ruft ihn bei Gefahren (Regen, Hitze, Dämmerung) oder nach Erreichen des Tagesbudgets sofort in die Station zurück. |
-| `switch.<name>_edge_cut_next` | Merkt für den nächsten Startbefehl einen Kantenschnitt vor (schaltet sich nach erfolgtem Start automatisch wieder zurück). |
+| `switch.<name>_auto_mow` | **Autonomous mowing control:** Automatically dispatches the mower when permitted and recalls it on rain, heat, wildlife protection, quiet hours, or once the daily budget is reached. |
+| `switch.<name>_edge_cut_next` | Queues an edge cut for the next start command (resets automatically after starting). |
 
-### Tasten (`button`)
-| Entität | Beschreibung |
+### Buttons (`button`)
+| Entity | Description |
 | :--- | :--- |
-| `button.<name>_mark_fertilized` | Speichert das heutige Datum als neues Düngedatum für den Wachstums-Boost. |
-| `button.<name>_start_mow_now` | Startet den Mähroboter sofort (unter Berücksichtigung eines evtl. anstehenden Kantenschnitts). |
-| `button.<name>_dock_mower` | Schickt den Mähroboter sofort zurück zur Ladestation. |
-| `button.<name>_reset_daily_budget` | Setzt den Zähler der heute gemähten Minuten auf `0` zurück. |
+| `button.<name>_mark_fertilized` | Records today as the latest fertilization date for the growth boost. |
+| `button.<name>_start_mow_now` | Starts the mower immediately (honoring any queued edge cut). |
+| `button.<name>_dock_mower` | Sends the mower back to the charging station immediately. |
+| `button.<name>_reset_daily_budget` | Resets today's mowed minutes counter to `0`. |
 
 ---
 
-## 🛠️ Dienste (Services)
+## 🛠️ Services
 
-MowMaster stellt fünf Dienste bereit, die in Skripten, Automationen oder Dashboard-Karten genutzt werden können. Bei mehreren eingerichteten Mähern kann jeder Dienst optional über `config_entry_id` auf eine einzelne MowMaster-Instanz beschränkt werden (ohne Angabe werden alle Instanzen angesprochen):
+MowMaster provides five services for scripts, automations, or dashboards. With multiple mowers configured, each service accepts an optional `config_entry_id` to target a single MowMaster instance (when omitted, all loaded instances are targeted):
 
 ### 1. `mowmaster.set_fertilized`
-Trägt ein Düngedatum ein (ohne Angabe von `date` wird automatisch das heutige Datum verwendet):
+Records a fertilization date (defaults to today when `date` is omitted):
 ```yaml
 action: mowmaster.set_fertilized
 data:
@@ -135,25 +137,25 @@ data:
 ```
 
 ### 2. `mowmaster.start_mowing`
-Startet den Mähvorgang (inkl. automatischer Kantenschnitt-Logik, falls ein Intervall oder der Kantenschnitt-Schalter aktiv ist):
+Starts mowing (honoring edge-cut interval or queued edge cut):
 ```yaml
 action: mowmaster.start_mowing
 ```
 
 ### 3. `mowmaster.dock_mower`
-Ruft den Mähroboter sofort zur Ladestation zurück:
+Sends the mower back to the charging station immediately:
 ```yaml
 action: mowmaster.dock_mower
 ```
 
 ### 4. `mowmaster.reset_daily_budget`
-Setzt die heute gemähte Zeit auf `0` Minuten zurück:
+Resets today's mowed minutes counter to `0`:
 ```yaml
 action: mowmaster.reset_daily_budget
 ```
 
 ### 5. `mowmaster.set_moisture_score`
-Kalibriert das interne Rasenfeuchte-Konto manuell (z.B. `0` = komplett trocken, `50` = taunass, `100` = gesättigt):
+Calibrates the internal surface moisture account manually (e.g. `0` = bone dry, `50` = dewy/wet, `100` = saturated):
 ```yaml
 action: mowmaster.set_moisture_score
 data:
@@ -162,5 +164,5 @@ data:
 
 ---
 
-## 📄 Lizenz
-Veröffentlicht unter der [MIT License](LICENSE).
+## 📄 License
+Released under the [MIT License](LICENSE).

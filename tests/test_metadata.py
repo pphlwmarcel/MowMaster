@@ -44,8 +44,14 @@ class TestMetadataAndConsistency(unittest.TestCase):
         readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
         badge_match = re.search(r"version-([0-9]+\.[0-9]+\.[0-9]+)-blue", readme_text)
         self.assertIsNotNone(badge_match)
+        readme_de_text = (ROOT / "README.de.md").read_text(encoding="utf-8")
+        badge_de_match = re.search(r"version-([0-9]+\.[0-9]+\.[0-9]+)-blue", readme_de_text)
+        self.assertIsNotNone(badge_de_match)
         self.assertEqual(manifest_ver, const_match.group(1))
         self.assertEqual(manifest_ver, badge_match.group(1))
+        self.assertEqual(manifest_ver, badge_de_match.group(1))
+        self.assertIn("](README.de.md)", readme_text)
+        self.assertIn("](README.md)", readme_de_text)
 
     def test_translations_source_and_parity(self) -> None:
         strings_raw = (COMP / "strings.json").read_text(encoding="utf-8")
