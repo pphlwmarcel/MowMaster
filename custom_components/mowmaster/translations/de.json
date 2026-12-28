@@ -13,7 +13,7 @@
           "configure_pro": "Erweiterte Pro-Einstellungen konfigurieren"
         },
         "data_description": {
-          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.bobbi).",
+          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.my_mower).",
           "weather_entity": "Wetterdienst für Temperatur-, Feuchte- und Niederschlagsvorhersagen.",
           "lawn_area": "Gesamte zu mähende Rasenfläche in Quadratmetern.",
           "mower_type": "Wähle das Navigationsprinzip deines Mähroboters.",
@@ -28,14 +28,14 @@
           "sensor_temp": "Lokaler Außentemperatur-Sensor",
           "sensor_humidity": "Lokaler Luftfeuchtigkeits-Sensor",
           "sensor_dew_point": "Taupunkt-Sensor (z.B. DWD oder Wetterstation)",
-          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.bobbi_regensensor)",
+          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_feuchte_score)",
+          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.mower_rain_sensor)",
           "sensor_rain": "Regensensor / Niederschlagsrate",
-          "sensor_rain_radar": "Regenradar-Sensor (z.B. DWD nächster Regen)",
-          "sensor_solar_diff": "Sonnensensor Differenztemperatur in °C (z.B. Homematic Ch3)",
+          "sensor_rain_radar": "Regenradar-Sensor (z.B. nächster Regen)",
+          "sensor_solar_diff": "Sonnensensor Differenztemperatur (°C / °F)",
           "sensor_solar": "Sonneneinstrahlung in W/m² oder Lux (Pyranometer)",
           "sensor_solar_binary": "Binärer Sonnensensor Ja/Nein (z.B. binary_sensor)",
-          "sensor_wind": "Windgeschwindigkeit (km/h)",
+          "sensor_wind": "Windgeschwindigkeit (automatisch in km/h)",
           "sensor_soil": "Bodenfeuchte-Sensor (%)",
           "sensor_battery": "Separater Akku-Sensor (falls nicht im Mäher)"
         },
@@ -47,8 +47,8 @@
           "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
           "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
           "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
-          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz (Sonne minus Schatten) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
-          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Lux (nur 1 Sonnenquelle wählen).",
+          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz Sonne minus Schatten (°F-Differenz wird automatisch umgerechnet) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
+          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Beleuchtungsstärke in lx (wird automatisch in W/m² umgerechnet, nur 1 Sonnenquelle wählen).",
           "sensor_solar_binary": "Genauigkeit: Mittel. Einfacher Ein/Aus-Sensor ('Sonne scheint'), skaliert über den Sonnenwinkel (nur 1 Sonnenquelle wählen).",
           "sensor_wind": "Windgeschwindigkeit zur Berechnung der Verdunstungsrate.",
           "sensor_soil": "Bodenfeuchte zur Berücksichtigung von Bewässerung oder Trockenheit.",
@@ -109,9 +109,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Verbindung zum Mähroboter fehlgeschlagen.",
-      "multiple_solar_sensors": "Bitte wähle nur genau eine Sonnenquelle aus (entweder Differenztemperatur, Strahlung W/m² oder Binär-Sensor).",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "multiple_solar_sensors": "Bitte wähle nur genau eine Sonnenquelle aus (entweder Differenztemperatur, Strahlung W/m² oder Binär-Sensor)."
     },
     "abort": {
       "already_configured": "Dieser Mähroboter ist bereits in MowMaster konfiguriert."
@@ -143,7 +141,7 @@
           "lawn_irrigated": "Rasen wird im Sommer regelmäßig bewässert"
         },
         "data_description": {
-          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.bobbi).",
+          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.my_mower).",
           "weather_entity": "Wetterdienst für Temperatur-, Feuchte- und Niederschlagsvorhersagen.",
           "lawn_area": "Gesamte zu mähende Rasenfläche in Quadratmetern.",
           "mower_type": "Wähle das Navigationsprinzip deines Mähroboters.",
@@ -157,14 +155,14 @@
           "sensor_temp": "Lokaler Außentemperatur-Sensor",
           "sensor_humidity": "Lokaler Luftfeuchtigkeits-Sensor",
           "sensor_dew_point": "Taupunkt-Sensor (z.B. DWD oder Wetterstation)",
-          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.bobbi_regensensor)",
+          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_feuchte_score)",
+          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.mower_rain_sensor)",
           "sensor_rain": "Regensensor / Niederschlagsrate",
-          "sensor_rain_radar": "Regenradar-Sensor (z.B. DWD nächster Regen)",
-          "sensor_solar_diff": "Sonnensensor Differenztemperatur in °C (z.B. Homematic Ch3)",
+          "sensor_rain_radar": "Regenradar-Sensor (z.B. nächster Regen)",
+          "sensor_solar_diff": "Sonnensensor Differenztemperatur (°C / °F)",
           "sensor_solar": "Sonneneinstrahlung in W/m² oder Lux (Pyranometer)",
           "sensor_solar_binary": "Binärer Sonnensensor Ja/Nein (z.B. binary_sensor)",
-          "sensor_wind": "Windgeschwindigkeit (km/h)",
+          "sensor_wind": "Windgeschwindigkeit (automatisch in km/h)",
           "sensor_soil": "Bodenfeuchte-Sensor (%)",
           "sensor_battery": "Separater Akku-Sensor (falls nicht im Mäher)"
         },
@@ -176,8 +174,8 @@
           "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
           "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
           "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
-          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz (Sonne minus Schatten) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
-          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Lux (nur 1 Sonnenquelle wählen).",
+          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz Sonne minus Schatten (°F-Differenz wird automatisch umgerechnet) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
+          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Beleuchtungsstärke in lx (wird automatisch in W/m² umgerechnet, nur 1 Sonnenquelle wählen).",
           "sensor_solar_binary": "Genauigkeit: Mittel. Einfacher Ein/Aus-Sensor ('Sonne scheint'), skaliert über den Sonnenwinkel (nur 1 Sonnenquelle wählen).",
           "sensor_wind": "Windgeschwindigkeit zur Berechnung der Verdunstungsrate.",
           "sensor_soil": "Bodenfeuchte zur Berücksichtigung von Bewässerung oder Trockenheit.",
@@ -251,6 +249,10 @@
       "name": "Rasen-Düngung eintragen",
       "description": "Registriert das Datum der letzten Rasendüngung zur genauen Berechnung des Wachstumsschubs.",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster-Instanz",
+          "description": "Optionaler Mähroboter/Eintrag (leer lassen, um alle zu aktualisieren)."
+        },
         "date": {
           "name": "Datum",
           "description": "Datum der Düngung (Standard ist heute)."
@@ -259,20 +261,42 @@
     },
     "start_mowing": {
       "name": "Mähvorgang starten",
-      "description": "Startet den Mähroboter unter Berücksichtigung eventuell konfigurierter Kantenschnitt-Dienste."
+      "description": "Startet den Mähroboter unter Berücksichtigung eventuell konfigurierter Kantenschnitt-Dienste.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster-Instanz",
+          "description": "Optionaler Mähroboter/Eintrag (leer lassen, um alle zu starten)."
+        }
+      }
     },
     "dock_mower": {
       "name": "Mähroboter parken",
-      "description": "Ruft den Mähroboter sofort zur Ladestation zurück."
+      "description": "Ruft den Mähroboter sofort zur Ladestation zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster-Instanz",
+          "description": "Optionaler Mähroboter/Eintrag (leer lassen, um alle zu parken)."
+        }
+      }
     },
     "reset_daily_budget": {
       "name": "Tagesbudget zurücksetzen",
-      "description": "Setzt die heute bereits gemähten Minuten auf 0 zurück."
+      "description": "Setzt die heute bereits gemähten Minuten auf 0 zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster-Instanz",
+          "description": "Optionaler Mähroboter/Eintrag (leer lassen, um alle zurückzusetzen)."
+        }
+      }
     },
     "set_moisture_score": {
       "name": "Rasenfeuchte-Score setzen",
       "description": "Kalibriert oder setzt den internen Rasenfeuchte-Score von MowMaster (0.0 bis 100.0 pts).",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster-Instanz",
+          "description": "Optionaler Mähroboter/Eintrag (leer lassen, um alle zu kalibrieren)."
+        },
         "moisture_score": {
           "name": "Nässe-Score",
           "description": "Neuer Wert für den internen Nässe-Score (0 bis 100 pts)."
@@ -301,10 +325,13 @@
         "name": "Ruhezeit aktiv"
       },
       "seasonal_time_blocked": {
-        "name": "Tageslicht-Blockade (Vor Sonnenaufgang)"
+        "name": "Tageslicht-Blockade (Sonne unter Horizont)"
       },
       "growth_dormant_blocked": {
         "name": "Kein Mähbedarf / Winterruhe"
+      },
+      "battery_blocked": {
+        "name": "Akkustand zu niedrig"
       }
     },
     "sensor": {

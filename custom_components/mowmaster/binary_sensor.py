@@ -23,7 +23,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up MowMaster binary sensors."""
-    coordinator: MowMasterCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: MowMasterCoordinator = entry.runtime_data
 
     async_add_entities(
         [
@@ -35,6 +35,7 @@ async def async_setup_entry(
             QuietHoursBlockedBinarySensor(coordinator),
             SeasonalTimeBlockedBinarySensor(coordinator),
             GrowthDormantBinarySensor(coordinator),
+            BatteryBlockedBinarySensor(coordinator),
         ]
     )
 
@@ -224,7 +225,7 @@ class QuietHoursBlockedBinarySensor(MowMasterBaseBinarySensor):
 
 
 class SeasonalTimeBlockedBinarySensor(MowMasterBaseBinarySensor):
-    """Indicates if mowing is blocked due to autumn morning cold or low sun elevation."""
+    """Indicates if mowing is blocked because the sun is below the horizon."""
 
     _attr_translation_key = "seasonal_time_blocked"
 
@@ -235,7 +236,7 @@ class SeasonalTimeBlockedBinarySensor(MowMasterBaseBinarySensor):
 
     @property
     def is_on(self) -> bool:
-        """Return true if seasonal morning cold is blocking."""
+        """Return true if the sun is below the horizon."""
         return bool(self.coordinator.data.get("seasonal_time_blocked", False))
 
     @property
@@ -263,3 +264,31 @@ class GrowthDormantBinarySensor(MowMasterBaseBinarySensor):
     def icon(self) -> str:
         """Return icon."""
         return "mdi:snowflake-thermometer" if self.is_on else "mdi:sprout"
+
+
+class BatteryBlockedBinarySensor(MowMasterBaseBinarySensor):
+    """Indicates if mowing is blocked because the mower battery is below the start threshold."""
+
+    _attr_translation_key = "battery_blocked"
+
+    def __init__(self, coordinator: MowMasterCoordinator) -> None:
+        """Initialize sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_battery_blocked"
+
+    @property
+    def is_on(self) -> bool:
+        """Return true if battery level is below minimum start threshold."""
+        return bool(self.coordinator.data.get("battery_blocked", False))
+
+    @property
+    def icon(self) -> str:
+        """Return icon."""
+        return "mdi:battery-alert" if self.is_on else "mdi:battery-check"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return current battery level."""
+        return {
+            "battery_level": self.coordinator.data.get("battery_level"),
+        }

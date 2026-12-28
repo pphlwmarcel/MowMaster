@@ -25,7 +25,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up MowMaster sensors."""
-    coordinator: MowMasterCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: MowMasterCoordinator = entry.runtime_data
 
     async_add_entities(
         [
@@ -121,7 +121,7 @@ class DewSpreadSensor(MowMasterBaseSensor):
     """Reports dew point spread (T - T_dew) indicating grass surface dry-off."""
 
     _attr_translation_key = "dew_spread"
-    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_device_class = SensorDeviceClass.TEMPERATURE_DELTA
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:water-thermometer"
@@ -294,7 +294,7 @@ class DaysSinceFertilizedSensor(MowMasterBaseSensor):
     """Days elapsed since lawn was fertilized."""
 
     _attr_translation_key = "days_since_fertilized"
-    _attr_native_unit_of_measurement = "d"
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:calendar-clock"
 

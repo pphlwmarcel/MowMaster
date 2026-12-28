@@ -1,7 +1,7 @@
 # MowMaster 🌿🤖
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/version-0.2.2-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
+[![Version](https://img.shields.io/badge/version-0.2.10-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Der intelligente Rasenmähroboter-Slot- und Wachstums-Controller für Home Assistant.**
@@ -32,8 +32,9 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 * **Eigenes physikalisches Nässe-Konto:** Falls kein externer Nässe-Helper hinterlegt ist, bilanziert MowMaster fortlaufend die **Befeuchtungsrate** (Regen, Nebel, nächtliche Taukondensation am Halm) gegen die **Abtrocknungsrate** (Dampfdruckdefizit, Windgeschwindigkeit, Sonnenstand und Solarstrahlung).
 * **Vorausschauender Regenschutz:** Sofortiger Stopp bei aktivem Regen sowie vorausschauendes Heimsenden vor eintreffenden Regenfronten über ein Regenradar (Minuten-Countdown, Niederschlagsmenge in $\text{mm}$ oder Regenwahrscheinlichkeit in $\%$).
 * **Kälte- & Hitzeschutz:** Kein Mähen bei Kälte ($< 9\,^\circ\text{C}$, Schutz vor gebrochenen/gefrorenen Halmen) oder extremer Hitze ($\ge 28\,^\circ\text{C}$, Schutz vor Rasenverbrennung).
-* **Jahreszeitliches Morgenfenster:** Verzögert an kurzen, kühlen Herbsttagen (`< 11,5 h` Tageslicht) den Start automatisch, bis die Sonne hoch genug steht.
-* **Igelschutz & Ruhezeiten:** Kein Mähen zwischen Sonnenuntergang und Sonnenaufgang (inkl. einstellbarer Vor-/Nachlaufzeiten zum Schutz dämmerungsaktiver Kleintiere) sowie innerhalb definierter Ruhezeiten.
+* **Tageslicht-Schutz:** Kein Mähen, solange die Sonne unter dem Horizont steht (der optimale Morgenstart ergibt sich physikalisch aus Taupunktspreizung, Feuchtekonto, Mindesttemperatur und Igelschutz-Nachlauf).
+* **Igelschutz & Ruhezeiten:** Kein Mähen zwischen Sonnenuntergang und Sonnenaufgang (inkl. einstellbarer Vor-/Nachlaufzeiten zum Schutz dämmerungsaktiver Kleintiere) sowie innerhalb definierter Ruhezeiten. Ein laufender Mäher wird bei Beginn von Regen, Hitze, Igelschutz oder Ruhezeit automatisch zurückgerufen.
+* **Automatische Einheiten-Normalisierung:** Unterstützt `°C`/`°F`/`K` (inkl. Differenztemperaturen `°C`/`°F` für Sonnensensoren), Wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`), Niederschlag (`mm`, `in`) sowie Solarstrahlung (`W/m²`) und Beleuchtungsstärke (`lx`/`lux`, automatisch nach `W/m²` umgerechnet).
 
 ### 4. Intelligentes Laufzeit-, Zyklus- & Kanten-Management
 * **Anti-Overmowing (Early Recall):** Holt überdimensionierte Mäher auf kleinen Flächen nach Erreichen des täglichen Mähbudgets (oder der maximalen Einzellaufzeit) vorzeitig in die Ladestation zurück.
@@ -43,6 +44,9 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 ---
 
 ## 📦 Installation
+
+### Voraussetzungen
+* **Home Assistant:** Mindestens `2025.11.0` (inline `brand/`-Icons werden ab `2026.3` nativ angezeigt).
 
 ### Option A: Über HACS (Empfohlen)
 1. Öffne **HACS** in Home Assistant.
@@ -73,7 +77,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 
 ---
 
-## 📊 Entitäten-Übersicht (24 Entitäten)
+## 📊 Entitäten-Übersicht (25 Entitäten)
 
 ### Binäre Sensoren (`binary_sensor`)
 | Entität | Beschreibung |
@@ -86,6 +90,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 | `binary_sensor.<name>_quiet_hours_blocked` | `on`, während die konfigurierte Ruhezeit (z.B. 20:00–08:00 Uhr) aktiv ist. |
 | `binary_sensor.<name>_seasonal_time_blocked` | `on`, solange die Sonne unter dem Horizont steht (Tageslicht-Blockade vor Sonnenaufgang / nach Sonnenuntergang). |
 | `binary_sensor.<name>_growth_dormant_blocked` | `on`, wenn aufgrund von Kälte oder kurzen Wintertagen aktuell kein biologisches Rasenwachstum stattfindet (Winterruhe). |
+| `binary_sensor.<name>_battery_blocked` | `on`, wenn der Akkustand des Mähers unter der konfigurierten Start-Mindestgrenze liegt. |
 
 ### Sensoren (`sensor`)
 | Entität | Einheit | Beschreibung |
@@ -98,7 +103,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 | `sensor.<name>_drying_rate` | `pts/h` | Aktuelle physikalische Abtrocknungsrate des Rasens. |
 | `sensor.<name>_wetting_rate` | `pts/h` | Aktuelle physikalische Befeuchtungsrate durch Regen, Nebel oder Tau. |
 | `sensor.<name>_remaining_budget` | `min` | Heute noch verbleibende Soll-Mähzeit. |
-| `sensor.<name>_mowed_today` | `min` | Heute bereits absolvierte Mähzeit (übersteht auch HA-Neustarts während der Fahrt). |
+| `sensor.<name>_mowed_today` | `min` | Heute bereits absolvierte Mähzeit (übersteht HA-Neustarts; `unavailable`/`unknown` starten oder beenden keine Session, nach Downtime geparkte Mäher schließen die wiederhergestellte Session automatisch). |
 | `sensor.<name>_days_since_fertilized` | `d` | Vergangene Tage seit der letzten eingetragenen Rasendüngung. |
 
 ### Schalter (`switch`)
@@ -119,7 +124,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 
 ## 🛠️ Dienste (Services)
 
-MowMaster stellt fünf Dienste bereit, die in Skripten, Automationen oder Dashboard-Karten genutzt werden können:
+MowMaster stellt fünf Dienste bereit, die in Skripten, Automationen oder Dashboard-Karten genutzt werden können. Bei mehreren eingerichteten Mähern kann jeder Dienst optional über `config_entry_id` auf eine einzelne MowMaster-Instanz beschränkt werden (ohne Angabe werden alle Instanzen angesprochen):
 
 ### 1. `mowmaster.set_fertilized`
 Trägt ein Düngedatum ein (ohne Angabe von `date` wird automatisch das heutige Datum verwendet):

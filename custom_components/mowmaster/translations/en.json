@@ -13,7 +13,7 @@
           "configure_pro": "Configure Advanced Pro Settings"
         },
         "data_description": {
-          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.bobbi).",
+          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.my_mower).",
           "weather_entity": "Weather integration providing temperature, humidity, and rain forecasts.",
           "lawn_area": "Total lawn area to mow in square meters.",
           "mower_type": "Select the navigation principle of your mower.",
@@ -28,14 +28,14 @@
           "sensor_temp": "Local Outdoor Temperature Sensor",
           "sensor_humidity": "Local Humidity Sensor",
           "sensor_dew_point": "Dew Point Sensor (e.g. DWD or Weather Station)",
-          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.bobbi_regensensor)",
+          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.lawn_moisture_score)",
+          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.mower_rain_sensor)",
           "sensor_rain": "Rain Gauge / Rain Sensor",
-          "sensor_rain_radar": "Rain Radar Sensor (e.g. DWD Next Rain)",
-          "sensor_solar_diff": "Solar Differential Temperature in °C (e.g. Homematic Ch3)",
+          "sensor_rain_radar": "Rain Radar Sensor (e.g. Next Rain)",
+          "sensor_solar_diff": "Solar Differential Temperature (°C / °F)",
           "sensor_solar": "Solar Radiation in W/m² or Lux (Pyranometer)",
           "sensor_solar_binary": "Binary Sun Sensor On/Off (e.g. binary_sensor)",
-          "sensor_wind": "Wind Speed (km/h)",
+          "sensor_wind": "Wind Speed (auto-converted to km/h)",
           "sensor_soil": "Soil Moisture Sensor (%)",
           "sensor_battery": "Separate Battery Sensor (if not in mower)"
         },
@@ -47,8 +47,8 @@
           "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
           "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
           "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
-          "sensor_solar_diff": "Accuracy: Very High. Sun vs shade differential temperature for continuous solar intensity & night cooling (select only 1 solar source).",
-          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or Lux (select only 1 solar source).",
+          "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
+          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",
           "sensor_solar_binary": "Accuracy: Medium. Simple On/Off sun sensor scaled by solar elevation (select only 1 solar source).",
           "sensor_wind": "Wind speed sensor for evapotranspiration modeling.",
           "sensor_soil": "Soil moisture sensor to track irrigation and drought conditions.",
@@ -109,9 +109,7 @@
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to lawn mower.",
-      "multiple_solar_sensors": "Please select only one solar source (differential temperature, radiation W/m², or binary sensor).",
-      "unknown": "An unexpected error occurred."
+      "multiple_solar_sensors": "Please select only one solar source (differential temperature, radiation W/m², or binary sensor)."
     },
     "abort": {
       "already_configured": "This lawn mower is already configured in MowMaster."
@@ -143,7 +141,7 @@
           "lawn_irrigated": "Lawn is regularly irrigated in summer"
         },
         "data_description": {
-          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.bobbi).",
+          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.my_mower).",
           "weather_entity": "Weather integration providing temperature, humidity, and rain forecasts.",
           "lawn_area": "Total lawn area to mow in square meters.",
           "mower_type": "Select the navigation principle of your mower.",
@@ -157,14 +155,14 @@
           "sensor_temp": "Local Outdoor Temperature Sensor",
           "sensor_humidity": "Local Humidity Sensor",
           "sensor_dew_point": "Dew Point Sensor (e.g. DWD or Weather Station)",
-          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.bobbi_regensensor)",
+          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.lawn_moisture_score)",
+          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.mower_rain_sensor)",
           "sensor_rain": "Rain Gauge / Rain Sensor",
-          "sensor_rain_radar": "Rain Radar Sensor (e.g. DWD Next Rain)",
-          "sensor_solar_diff": "Solar Differential Temperature in °C (e.g. Homematic Ch3)",
+          "sensor_rain_radar": "Rain Radar Sensor (e.g. Next Rain)",
+          "sensor_solar_diff": "Solar Differential Temperature (°C / °F)",
           "sensor_solar": "Solar Radiation in W/m² or Lux (Pyranometer)",
           "sensor_solar_binary": "Binary Sun Sensor On/Off (e.g. binary_sensor)",
-          "sensor_wind": "Wind Speed (km/h)",
+          "sensor_wind": "Wind Speed (auto-converted to km/h)",
           "sensor_soil": "Soil Moisture Sensor (%)",
           "sensor_battery": "Separate Battery Sensor (if not in mower)"
         },
@@ -176,8 +174,8 @@
           "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
           "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
           "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
-          "sensor_solar_diff": "Accuracy: Very High. Sun vs shade differential temperature for continuous solar intensity & night cooling (select only 1 solar source).",
-          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or Lux (select only 1 solar source).",
+          "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
+          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",
           "sensor_solar_binary": "Accuracy: Medium. Simple On/Off sun sensor scaled by solar elevation (select only 1 solar source).",
           "sensor_wind": "Wind speed sensor for evapotranspiration modeling.",
           "sensor_soil": "Soil moisture sensor to track irrigation and drought conditions.",
@@ -251,6 +249,10 @@
       "name": "Record Fertilization",
       "description": "Records the date when lawn was fertilized to calculate the biological growth boost.",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to update all)."
+        },
         "date": {
           "name": "Date",
           "description": "Date of fertilization (defaults to today)."
@@ -259,20 +261,42 @@
     },
     "start_mowing": {
       "name": "Start Mowing",
-      "description": "Dispatches mower honoring configured edge trim settings."
+      "description": "Dispatches mower honoring configured edge trim settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to start all)."
+        }
+      }
     },
     "dock_mower": {
       "name": "Park Mower",
-      "description": "Sends mower directly back to the charging station."
+      "description": "Sends mower directly back to the charging station.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to dock all)."
+        }
+      }
     },
     "reset_daily_budget": {
       "name": "Reset Daily Budget",
-      "description": "Resets mowed minutes today to zero."
+      "description": "Resets mowed minutes today to zero.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to reset all)."
+        }
+      }
     },
     "set_moisture_score": {
       "name": "Set Lawn Moisture Score",
       "description": "Calibrates or sets the internal lawn moisture score of MowMaster (0.0 to 100.0 pts).",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to calibrate all)."
+        },
         "moisture_score": {
           "name": "Moisture Score",
           "description": "New value for the internal moisture score (0 to 100 pts)."
@@ -301,10 +325,13 @@
         "name": "Quiet Hours Active"
       },
       "seasonal_time_blocked": {
-        "name": "Daylight Block (Before Sunrise)"
+        "name": "Daylight Block (Sun Below Horizon)"
       },
       "growth_dormant_blocked": {
         "name": "No Mowing Needed / Dormant"
+      },
+      "battery_blocked": {
+        "name": "Battery Too Low"
       }
     },
     "sensor": {

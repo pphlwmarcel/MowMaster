@@ -18,7 +18,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up MowMaster buttons."""
-    coordinator: MowMasterCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: MowMasterCoordinator = entry.runtime_data
 
     async_add_entities(
         [
@@ -51,7 +51,7 @@ class MarkFertilizedButton(MowMasterBaseButton):
     """Button to mark today as the fertilization date."""
 
     _attr_translation_key = "mark_fertilized"
-    _attr_icon = "mdi:shaping-polygon"
+    _attr_icon = "mdi:seed"
 
     def __init__(self, coordinator: MowMasterCoordinator) -> None:
         """Initialize button."""

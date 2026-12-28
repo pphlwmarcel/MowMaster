@@ -2,7 +2,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "mowmaster"
-INTEGRATION_VERSION = "0.2.7"
+INTEGRATION_VERSION = "0.2.10"
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -107,16 +107,5 @@ STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}_data"
 
 # Service / Event Names
-ATTR_REASONS = "blocking_reasons"
+ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_MOISTURE_SCORE = "moisture_score"
-ATTR_DEW_POINT = "dew_point"
-ATTR_DEW_SPREAD = "dew_spread"
-ATTR_GROWTH_INDEX = "growth_index"
-ATTR_GDD = "growing_degree_days"
-ATTR_DAYS_SINCE_FERTILIZED = "days_since_fertilized"
-ATTR_TARGET_MINUTES = "target_daily_minutes"
-ATTR_MOWED_MINUTES = "mowed_minutes_today"
-ATTR_REMAINING_MINUTES = "remaining_minutes_today"
-ATTR_RUNS_COUNT = "total_runs_count"
-ATTR_DRYING_RATE = "drying_rate"
-ATTR_WETTING_RATE = "wetting_rate"

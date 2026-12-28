@@ -20,7 +20,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up MowMaster switches."""
-    coordinator: MowMasterCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: MowMasterCoordinator = entry.runtime_data
 
     async_add_entities(
         [

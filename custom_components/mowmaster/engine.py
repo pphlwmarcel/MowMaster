@@ -23,9 +23,32 @@ from .const import (
     DEFAULT_SOLAR_DIFF_THRESHOLD,
     DEFAULT_WILDLIFE_SUNRISE,
     DEFAULT_WILDLIFE_SUNSET,
-    MOWER_TYPE_CHAOS,
     MOWER_TYPE_SYSTEMATIC,
 )
+
+# Shared weather-condition keyword sets (EN + DE) for physical moisture & slot checks
+RAIN_CONDITIONS = (
+    "rain",
+    "regen",
+    "pour",
+    "snow",
+    "hail",
+    "thunder",
+    "blitz",
+    "gewitter",
+)
+FOG_CONDITION = "fog"
+
+
+def is_rain_condition(weather_condition: str | None) -> bool:
+    """Return True if weather condition string indicates precipitation or thunderstorm."""
+    cond = (weather_condition or "").lower()
+    return any(keyword in cond for keyword in RAIN_CONDITIONS)
+
+
+def is_fog_condition(weather_condition: str | None) -> bool:
+    """Return True if weather condition string indicates fog."""
+    return FOG_CONDITION in (weather_condition or "").lower()
 
 
 @dataclass
@@ -153,8 +176,6 @@ def calculate_drying_rate(
     daylight_hours: float = 12.0,
 ) -> float:
     """Calculate lawn surface drying rate (pts/h) using physical energy balance."""
-    cond = (weather_condition or "").lower()
-    rain_conditions = ["rainy", "pouring", "lightning-rainy", "fog", "snowy", "snowy-rainy", "hail"]
     spreizung = temp_c - dew_c
     strahlung_nacht = min(diff_sonne, 0.0)
     t_halm = temp_c + strahlung_nacht
@@ -176,7 +197,8 @@ def calculate_drying_rate(
         or temp_cutoff
         or rain_mm > 0.0
         or mower_wet
-        or any(rc in cond for rc in rain_conditions)
+        or is_rain_condition(weather_condition)
+        or is_fog_condition(weather_condition)
     ):
         return 0.0
 
@@ -227,12 +249,11 @@ def calculate_wetting_rate(
 ) -> float:
     """Calculate lawn surface wetting rate (pts/h) from precipitation, fog, or night dew condensation."""
     cond = (weather_condition or "").lower()
-    rain_conditions = ["rainy", "pouring", "lightning-rainy", "hail", "snowy", "snowy-rainy"]
 
-    if rain_mm > 0.0 or mower_wet or any(rc in cond for rc in rain_conditions):
+    if rain_mm > 0.0 or mower_wet or is_rain_condition(cond):
         return round(min(100.0, 35.0 + (rain_mm * 35.0)), 1)
 
-    if cond == "fog":
+    if is_fog_condition(cond):
         return 10.0
 
     if has_solar_diff_sensor or diff_sonne < 0.0:
@@ -435,7 +456,6 @@ def is_time_in_range(now_time: time, start_str: str, end_str: str) -> bool:
 def evaluate_slot(
     now: datetime,
     current_temp: float,
-    humidity: float,
     dew_point: float,
     weather_condition: str | None,
     moisture_score: float,
@@ -451,7 +471,6 @@ def evaluate_slot(
     sun_elevation: float = 10.0,
     sun_above_horizon: bool = True,
     growth_index: float = 1.0,
-    daylight_hours: float = 12.0,
     # Thresholds
     dew_spread_threshold: float = DEFAULT_DEW_SPREAD_MIN,
     min_temp: float = DEFAULT_MIN_TEMP,
@@ -470,9 +489,7 @@ def evaluate_slot(
 
     # 1. Rain & Weather Condition Check
     rain_blocked = False
-    condition = (weather_condition or "").lower()
-    rain_keywords = ["rain", "regen", "pour", "snow", "hail", "thunder", "blitz", "gewitter"]
-    if any(k in condition for k in rain_keywords) or rain_rate_mmh > 0.0 or mower_rain_sensor:
+    if is_rain_condition(weather_condition) or rain_rate_mmh > 0.0 or mower_rain_sensor:
         rain_blocked = True
         blocking_reasons.append("rain_active")
 
@@ -487,7 +504,7 @@ def evaluate_slot(
             blocking_reasons.append("rain_radar_approaching")
 
     # 2. Moisture / Nässe-Score & Dew Spread Check
-    dew_spread = round(current_temp - dew_point, 2)
+    dew_spread = round(max(0.0, current_temp - dew_point), 2)
     surface_ok, dew_reason = is_surface_dry(
         moisture_score=moisture_score,
         moisture_threshold=moisture_threshold,

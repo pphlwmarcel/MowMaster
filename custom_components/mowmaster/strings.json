@@ -2,238 +2,236 @@
   "config": {
     "step": {
       "user": {
-        "title": "MowMaster - Grundeinrichtung",
-        "description": "Konfiguriere deinen Mähroboter und deine Wetterquelle. MowMaster berechnet automatisch den optimalen Zeitpunkt und Mähbedarf.",
+        "title": "MowMaster - Initial Setup",
+        "description": "Configure your robotic lawn mower and weather provider. MowMaster calculates optimal mowing windows and biological grass growth automatically.",
         "data": {
-          "mower_entity": "Mähroboter-Entität",
-          "weather_entity": "Wetterdienst-Entität",
-          "lawn_area": "Rasenfläche (m²)",
-          "mower_type": "Navigationsprinzip des Mähers",
-          "lawn_irrigated": "Rasen wird im Sommer regelmäßig bewässert",
-          "configure_pro": "Erweiterte Pro-Einstellungen konfigurieren"
+          "mower_entity": "Lawn Mower Entity",
+          "weather_entity": "Weather Provider Entity",
+          "lawn_area": "Lawn Area (m²)",
+          "mower_type": "Navigation Style",
+          "lawn_irrigated": "Lawn is regularly irrigated in summer",
+          "configure_pro": "Configure Advanced Pro Settings"
         },
         "data_description": {
-          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.bobbi).",
-          "weather_entity": "Wetterdienst für Temperatur-, Feuchte- und Niederschlagsvorhersagen.",
-          "lawn_area": "Gesamte zu mähende Rasenfläche in Quadratmetern.",
-          "mower_type": "Wähle das Navigationsprinzip deines Mähroboters.",
-          "lawn_irrigated": "Aktivieren, falls der Rasen bei Trockenheit bewässert wird (verhindert Hitzestopp des Wachstumsindex).",
-          "configure_pro": "Aktivieren, um direkt im Anschluss Sensoren (Wetterstation, Taupunkt, Bodenfeuchte) und Grenzwerte einzurichten."
+          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.my_mower).",
+          "weather_entity": "Weather integration providing temperature, humidity, and rain forecasts.",
+          "lawn_area": "Total lawn area to mow in square meters.",
+          "mower_type": "Select the navigation principle of your mower.",
+          "lawn_irrigated": "Enable if the lawn is irrigated during dry summer periods (prevents heat-slump growth reduction).",
+          "configure_pro": "Enable to immediately configure local sensors (weather station, dew point, soil moisture) and custom thresholds."
         }
       },
       "pro_sensors": {
-        "title": "Schritt 2: Lokale Sensoren & Rasenfeuchte",
-        "description": "Ersetze Standard-Wetterwerte durch deine eigene Wetterstation oder binde vorhandene Rasen-Nässe-Scores und Hardware-Regensensoren ein.",
+        "title": "Step 2: Local Sensors & Moisture Sources",
+        "description": "Override standard weather entity data with high-precision local weather station, soil moisture sensors, or existing lawn wetness scores.",
         "data": {
-          "sensor_temp": "Lokaler Außentemperatur-Sensor",
-          "sensor_humidity": "Lokaler Luftfeuchtigkeits-Sensor",
-          "sensor_dew_point": "Taupunkt-Sensor (z.B. DWD oder Wetterstation)",
-          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.bobbi_regensensor)",
-          "sensor_rain": "Regensensor / Niederschlagsrate",
-          "sensor_rain_radar": "Regenradar-Sensor (z.B. DWD nächster Regen)",
-          "sensor_solar_diff": "Sonnensensor Differenztemperatur in °C (z.B. Homematic Ch3)",
-          "sensor_solar": "Sonneneinstrahlung in W/m² oder Lux (Pyranometer)",
-          "sensor_solar_binary": "Binärer Sonnensensor Ja/Nein (z.B. binary_sensor)",
-          "sensor_wind": "Windgeschwindigkeit (km/h)",
-          "sensor_soil": "Bodenfeuchte-Sensor (%)",
-          "sensor_battery": "Separater Akku-Sensor (falls nicht im Mäher)"
+          "sensor_temp": "Local Outdoor Temperature Sensor",
+          "sensor_humidity": "Local Humidity Sensor",
+          "sensor_dew_point": "Dew Point Sensor (e.g. DWD or Weather Station)",
+          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.lawn_moisture_score)",
+          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.mower_rain_sensor)",
+          "sensor_rain": "Rain Gauge / Rain Sensor",
+          "sensor_rain_radar": "Rain Radar Sensor (e.g. Next Rain)",
+          "sensor_solar_diff": "Solar Differential Temperature (°C / °F)",
+          "sensor_solar": "Solar Radiation in W/m² or Lux (Pyranometer)",
+          "sensor_solar_binary": "Binary Sun Sensor On/Off (e.g. binary_sensor)",
+          "sensor_wind": "Wind Speed (auto-converted to km/h)",
+          "sensor_soil": "Soil Moisture Sensor (%)",
+          "sensor_battery": "Separate Battery Sensor (if not in mower)"
         },
         "data_description": {
-          "sensor_temp": "Hochpräzise lokale Temperatur für Wachstumsindex und Kälteschutz.",
-          "sensor_humidity": "Lokale relative Luftfeuchtigkeit zur Taupunktberechnung.",
-          "sensor_dew_point": "Automatisch erkannt (sofern vorhanden) oder eigener Taupunktsensor.",
-          "sensor_moisture_score": "Leer lassen für die interne MowMaster-Berechnung (empfohlen) oder externen Helfer wählen.",
-          "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
-          "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
-          "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
-          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz (Sonne minus Schatten) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
-          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Lux (nur 1 Sonnenquelle wählen).",
-          "sensor_solar_binary": "Genauigkeit: Mittel. Einfacher Ein/Aus-Sensor ('Sonne scheint'), skaliert über den Sonnenwinkel (nur 1 Sonnenquelle wählen).",
-          "sensor_wind": "Windgeschwindigkeit zur Berechnung der Verdunstungsrate.",
-          "sensor_soil": "Bodenfeuchte zur Berücksichtigung von Bewässerung oder Trockenheit.",
-          "sensor_battery": "Akkustand-Sensor, falls nicht über die Mähroboter-Entität gemeldet."
+          "sensor_temp": "Local high-precision outdoor temperature for GDD growth and frost protection.",
+          "sensor_humidity": "Local relative humidity for dew point calculations.",
+          "sensor_dew_point": "Auto-discovered (if available) or custom dew point sensor.",
+          "sensor_moisture_score": "Leave empty for internal MowMaster calculation (recommended) or select external helper.",
+          "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
+          "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
+          "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
+          "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
+          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",
+          "sensor_solar_binary": "Accuracy: Medium. Simple On/Off sun sensor scaled by solar elevation (select only 1 solar source).",
+          "sensor_wind": "Wind speed sensor for evapotranspiration modeling.",
+          "sensor_soil": "Soil moisture sensor to track irrigation and drought conditions.",
+          "sensor_battery": "Battery level entity if not integrated in the mower entity."
         }
       },
       "pro_thresholds": {
-        "title": "Schritt 3: Grenzwerte & Schutz",
-        "description": "Feinjustierung der Mähbedingungen für Rasengesundheit, Mindesttemperatur und Tierschutz.",
+        "title": "Step 3: Thresholds & Protection Rules",
+        "description": "Fine-tune environmental conditions for lawn health, minimum temperature, and wildlife protection.",
         "data": {
-          "dew_spread_min": "Min. Taupunktspreizung (°C für trockenen Rasen)",
-          "solar_diff_threshold": "Sonnensensor-Schwellenwert für direkte Sonne (°C)",
-          "min_temp": "Minimale Mäh-Temperatur (°C, schützt vor Kälteschäden)",
-          "heat_limit": "Hitzeschutz-Grenze (°C, schützt vor Rasenbrand)",
-          "moisture_threshold": "Nässe-Schwellenwert (pts, unterhalb gilt als trocken)",
-          "radar_rain_buffer": "Regenradar-Vorlaufzeit (Minuten bis Regen)",
-          "wildlife_enabled": "Igelschutz aktiv (kein Mähen bei Dämmerung & Nacht)",
-          "wildlife_sunrise_offset": "Wartezeit nach Sonnenaufgang (Minuten)",
-          "wildlife_sunset_offset": "Vorlaufzeit vor Sonnenuntergang (Minuten)",
-          "quiet_hours_start": "Beginn der Ruhezeit",
-          "quiet_hours_end": "Ende der Ruhezeit"
+          "dew_spread_min": "Min. Dew Spread (°C for dry grass)",
+          "solar_diff_threshold": "Solar Diff Threshold for Direct Sunshine (°C)",
+          "min_temp": "Minimum Mowing Temperature (°C, turf frost protection)",
+          "heat_limit": "Heat Protection Limit (°C, prevents lawn burn)",
+          "moisture_threshold": "Wetness Score Threshold (pts, below is dry)",
+          "radar_rain_buffer": "Rain Radar Lead Time (minutes to rain)",
+          "wildlife_enabled": "Hedgehog Protection Active (no night/dusk mowing)",
+          "wildlife_sunrise_offset": "Delay After Sunrise (minutes)",
+          "wildlife_sunset_offset": "Lead Time Before Sunset (minutes)",
+          "quiet_hours_start": "Quiet Hours Start",
+          "quiet_hours_end": "Quiet Hours End"
         },
         "data_description": {
-          "dew_spread_min": "Differenz zwischen Temperatur und Taupunkt. Ab 2.5°C bis 3.0°C gilt der Rasen als taugetrocknet.",
-          "solar_diff_threshold": "Ab dieser Differenztemperatur (Standard 10 °C) gilt echte direkte Sonneneinstrahlung; darunter ist es nur diffuse Helligkeit bei Bewölkung.",
-          "min_temp": "Unterhalb dieser Temperatur wird nicht gemäht, um Kälteschäden an Halmen zu vermeiden.",
-          "heat_limit": "Oberhalb dieser Temperatur wird der Mähvorgang pausiert, um Austrocknung zu verhindern.",
-          "moisture_threshold": "Unterhalb dieses Nässe-Scores (Standard 3.0) gilt der Rasen als mähbar trocken.",
-          "radar_rain_buffer": "Vorlaufzeit in Minuten, um den Mäher vor einsetzendem Regen rechtzeitig nach Hause zu schicken.",
-          "wildlife_enabled": "Verhindert Mähfahrten nachts sowie kurz nach Sonnenaufgang und vor Sonnenuntergang zum Schutz von Kleintieren.",
-          "wildlife_sunrise_offset": "Wartezeit in Minuten nach Sonnenaufgang, bevor frühestens gemäht werden darf.",
-          "wildlife_sunset_offset": "Vorlaufzeit in Minuten vor Sonnenuntergang, ab der der Mäher in der Station bleiben muss.",
-          "quiet_hours_start": "Uhrzeit, ab der die Nachtruhe gilt (z.B. 20:00).",
-          "quiet_hours_end": "Uhrzeit, bis zu der die Nachtruhe gilt (z.B. 08:00)."
+          "dew_spread_min": "Difference between ambient temperature and dew point. Above 2.5°C to 3.0°C grass is dry of dew.",
+          "solar_diff_threshold": "Differential temperature threshold (default 10 °C) above which direct sunshine is active; below is diffuse cloud brightness.",
+          "min_temp": "Below this temperature mowing is prohibited to prevent cold-stress damage to grass blades.",
+          "heat_limit": "Above this temperature mowing is paused to protect fragile heat-stressed turf.",
+          "moisture_threshold": "Threshold under which the lawn is considered dry enough to mow (default 3.0 pts).",
+          "radar_rain_buffer": "Lead time in minutes before rain starts to send the mower back home safely.",
+          "wildlife_enabled": "Protects hedgehogs and nocturnal animals by keeping the mower docked from dusk till dawn.",
+          "wildlife_sunrise_offset": "Minutes to wait after sunrise before mowing can begin.",
+          "wildlife_sunset_offset": "Minutes before sunset by which the mower must return to the dock.",
+          "quiet_hours_start": "Start time of nighttime noise restriction (e.g. 20:00).",
+          "quiet_hours_end": "End time of nighttime noise restriction (e.g. 08:00)."
         }
       },
       "pro_mower": {
-        "title": "Schritt 4: Mähzeiten, Akku & Kantenmähen",
-        "description": "Flächenleistung, Zyklussteuerung und markenspezifische Befehle.",
+        "title": "Step 4: Mowing Runtime, Battery & Edge Cutting",
+        "description": "Mowing capacity, multi-cycle scheduling, and brand-specific edge trimming.",
         "data": {
-          "mower_capacity": "Flächenleistung des Mähers (m²/h)",
-          "min_battery_level": "Mindest-Akkustand für Start (%)",
-          "max_run_time": "Max. Laufzeit pro Ausfahrt (Minuten, 0 = Akku leer)",
-          "multi_cycle": "Mehrfach-Zyklen erlauben (nach Laden weiterfahren)",
-          "edge_cut_interval": "Kantenschnitt-Intervall (jeder N-te Start, 0 = aus)",
-          "edge_cut_service": "Eigener Dienst für Kantenschnitt (z.B. landroid_cloud.ots)",
-          "edge_cut_data": "Zusätzliche Dienstdaten (JSON)"
+          "mower_capacity": "Mower Cutting Capacity (m²/h)",
+          "min_battery_level": "Minimum Battery Level for Start (%)",
+          "max_run_time": "Max Runtime per Session (minutes, 0 = until battery low)",
+          "multi_cycle": "Allow Multiple Cycles (continue after recharge)",
+          "edge_cut_interval": "Edge Trim Interval (every N runs, 0 = off)",
+          "edge_cut_service": "Custom Edge Cut Service (e.g. landroid_cloud.ots)",
+          "edge_cut_data": "Custom Service Data (JSON)"
         },
         "data_description": {
-          "mower_capacity": "Netto-Flächenleistung in m²/h (Standard ~50 m²/h für Chaos-Mäher, ~120 m²/h für Bahnenmäher).",
-          "min_battery_level": "Mindest-Akkuladung, bevor MowMaster einen Startbefehl erteilt.",
-          "max_run_time": "Maximale Dauer einer Einzelausfahrt in Minuten (0 bedeutet: Mäher fährt bis zur Akkugrenze).",
-          "multi_cycle": "Erlaubt dem Mäher, nach dem Zwischenladen am selben Tag weiterzumähen, bis das Tagesbudget erfüllt ist.",
-          "edge_cut_interval": "Startet jeden N-ten Mähzyklus als Kantenschnitt (z.B. 3 = jede 3. Ausfahrt).",
-          "edge_cut_service": "Optionaler Home Assistant Dienst für herstellerspezifischen Kantenschnitt.",
-          "edge_cut_data": "Optionale Parameter als JSON für den Kantenschnitt-Dienst."
+          "mower_capacity": "Net area coverage in m²/h (~50 m²/h for random bounce, ~120 m²/h for RTK/systematic).",
+          "min_battery_level": "Minimum battery charge before MowMaster issues a start command.",
+          "max_run_time": "Maximum runtime in minutes for a single run (0 = run until mower returns by battery level).",
+          "multi_cycle": "Allows the mower to make additional runs after recharging if daily target budget is not yet met.",
+          "edge_cut_interval": "Triggers edge trimming every N runs (e.g. 3 = every 3rd run).",
+          "edge_cut_service": "Optional Home Assistant service call for brand-specific boundary/edge cut.",
+          "edge_cut_data": "Optional JSON parameters passed to the edge cut service call."
         }
       }
     },
     "error": {
-      "cannot_connect": "Verbindung zum Mähroboter fehlgeschlagen.",
-      "multiple_solar_sensors": "Bitte wähle nur genau eine Sonnenquelle aus (entweder Differenztemperatur, Strahlung W/m² oder Binär-Sensor).",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "multiple_solar_sensors": "Please select only one solar source (differential temperature, radiation W/m², or binary sensor)."
     },
     "abort": {
-      "already_configured": "Dieser Mähroboter ist bereits in MowMaster konfiguriert."
+      "already_configured": "This lawn mower is already configured in MowMaster."
     }
   },
   "options": {
     "error": {
-      "multiple_solar_sensors": "Bitte wähle nur genau eine Sonnenquelle aus (entweder Differenztemperatur, Strahlung W/m² oder Binär-Sensor)."
+      "multiple_solar_sensors": "Please select only one solar source (differential temperature, radiation W/m², or binary sensor)."
     },
     "step": {
       "init": {
-        "title": "MowMaster Einstellungen",
-        "description": "Wähle einen Bereich, den du anpassen möchtest:",
+        "title": "MowMaster Settings",
+        "description": "Select the configuration category to adjust:",
         "menu_options": {
-          "basic": "Grundeinstellungen (Rasenfläche, Mäher & Bewässerung)",
-          "sensors": "Lokale Sensoren & Rasenfeuchte",
-          "thresholds": "Grenzwerte & Schutz (Taupunkt, Hitze, Igel)",
-          "mower_management": "Laufzeit, Akku & Kantenmähen"
+          "basic": "Basic Settings (Lawn Area, Mower & Irrigation)",
+          "sensors": "Local Sensors & Moisture Sources",
+          "thresholds": "Thresholds & Protection (Dew, Heat, Wildlife)",
+          "mower_management": "Runtime, Battery & Edge Cutting"
         }
       },
       "basic": {
-        "title": "Grundeinstellungen",
-        "description": "Passe Rasenfläche, Mähroboter, Wetterdienst und Bewässerung an.",
+        "title": "Basic Settings",
+        "description": "Adjust lawn area, mower entity, weather provider, and summer irrigation.",
         "data": {
-          "mower_entity": "Mähroboter-Entität",
-          "weather_entity": "Wetterdienst-Entität",
-          "lawn_area": "Rasenfläche (m²)",
-          "mower_type": "Navigationsprinzip des Mähers",
-          "lawn_irrigated": "Rasen wird im Sommer regelmäßig bewässert"
+          "mower_entity": "Lawn Mower Entity",
+          "weather_entity": "Weather Provider Entity",
+          "lawn_area": "Lawn Area (m²)",
+          "mower_type": "Navigation Style",
+          "lawn_irrigated": "Lawn is regularly irrigated in summer"
         },
         "data_description": {
-          "mower_entity": "Wähle deine Mähroboter-Entität (z.B. lawn_mower.bobbi).",
-          "weather_entity": "Wetterdienst für Temperatur-, Feuchte- und Niederschlagsvorhersagen.",
-          "lawn_area": "Gesamte zu mähende Rasenfläche in Quadratmetern.",
-          "mower_type": "Wähle das Navigationsprinzip deines Mähroboters.",
-          "lawn_irrigated": "Aktivieren, falls der Rasen bei Trockenheit bewässert wird (erhöht das Mähbudget bei warmem Sommerwetter)."
+          "mower_entity": "Select your robotic lawn mower entity (e.g. lawn_mower.my_mower).",
+          "weather_entity": "Weather integration providing temperature, humidity, and rain forecasts.",
+          "lawn_area": "Total lawn area to mow in square meters.",
+          "mower_type": "Select the navigation principle of your mower.",
+          "lawn_irrigated": "Enable if the lawn is irrigated during dry summer periods (increases mowing budget during warm summer weather)."
         }
       },
       "sensors": {
-        "title": "Lokale Sensoren & Feuchtequellen",
-        "description": "Automatisch erkannte Sensoren sind bereits vorbelegt und können beliebig überschrieben oder geleert werden.",
+        "title": "Local Sensors & Moisture Sources",
+        "description": "Auto-discovered companion sensors are pre-filled and can be customized or cleared at any time.",
         "data": {
-          "sensor_temp": "Lokaler Außentemperatur-Sensor",
-          "sensor_humidity": "Lokaler Luftfeuchtigkeits-Sensor",
-          "sensor_dew_point": "Taupunkt-Sensor (z.B. DWD oder Wetterstation)",
-          "sensor_moisture_score": "Vorhandener Rasen Nässe-Score (z.B. input_number.rasen_naesse_score)",
-          "sensor_mower_rain": "Mäher-Hardware-Regensensor (z.B. binary_sensor.bobbi_regensensor)",
-          "sensor_rain": "Regensensor / Niederschlagsrate",
-          "sensor_rain_radar": "Regenradar-Sensor (z.B. DWD nächster Regen)",
-          "sensor_solar_diff": "Sonnensensor Differenztemperatur in °C (z.B. Homematic Ch3)",
-          "sensor_solar": "Sonneneinstrahlung in W/m² oder Lux (Pyranometer)",
-          "sensor_solar_binary": "Binärer Sonnensensor Ja/Nein (z.B. binary_sensor)",
-          "sensor_wind": "Windgeschwindigkeit (km/h)",
-          "sensor_soil": "Bodenfeuchte-Sensor (%)",
-          "sensor_battery": "Separater Akku-Sensor (falls nicht im Mäher)"
+          "sensor_temp": "Local Outdoor Temperature Sensor",
+          "sensor_humidity": "Local Humidity Sensor",
+          "sensor_dew_point": "Dew Point Sensor (e.g. DWD or Weather Station)",
+          "sensor_moisture_score": "Existing Lawn Wetness Score (e.g. input_number.lawn_moisture_score)",
+          "sensor_mower_rain": "Mower Hardware Rain Sensor (e.g. binary_sensor.mower_rain_sensor)",
+          "sensor_rain": "Rain Gauge / Rain Sensor",
+          "sensor_rain_radar": "Rain Radar Sensor (e.g. Next Rain)",
+          "sensor_solar_diff": "Solar Differential Temperature (°C / °F)",
+          "sensor_solar": "Solar Radiation in W/m² or Lux (Pyranometer)",
+          "sensor_solar_binary": "Binary Sun Sensor On/Off (e.g. binary_sensor)",
+          "sensor_wind": "Wind Speed (auto-converted to km/h)",
+          "sensor_soil": "Soil Moisture Sensor (%)",
+          "sensor_battery": "Separate Battery Sensor (if not in mower)"
         },
         "data_description": {
-          "sensor_temp": "Hochpräzise lokale Temperatur für Wachstumsindex und Kälteschutz.",
-          "sensor_humidity": "Lokale relative Luftfeuchtigkeit zur Taupunktberechnung.",
-          "sensor_dew_point": "Automatisch erkannt (sofern vorhanden) oder eigener Taupunktsensor.",
-          "sensor_moisture_score": "Leer lassen für die interne MowMaster-Berechnung (empfohlen) oder externen Helfer wählen.",
-          "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
-          "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
-          "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
-          "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz (Sonne minus Schatten) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
-          "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Lux (nur 1 Sonnenquelle wählen).",
-          "sensor_solar_binary": "Genauigkeit: Mittel. Einfacher Ein/Aus-Sensor ('Sonne scheint'), skaliert über den Sonnenwinkel (nur 1 Sonnenquelle wählen).",
-          "sensor_wind": "Windgeschwindigkeit zur Berechnung der Verdunstungsrate.",
-          "sensor_soil": "Bodenfeuchte zur Berücksichtigung von Bewässerung oder Trockenheit.",
-          "sensor_battery": "Akkustand-Sensor, falls nicht über die Mähroboter-Entität gemeldet."
+          "sensor_temp": "Local high-precision outdoor temperature for GDD growth and frost protection.",
+          "sensor_humidity": "Local relative humidity for dew point calculations.",
+          "sensor_dew_point": "Auto-discovered (if available) or custom dew point sensor.",
+          "sensor_moisture_score": "Leave empty for internal MowMaster calculation (recommended) or select external helper.",
+          "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
+          "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
+          "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
+          "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
+          "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",
+          "sensor_solar_binary": "Accuracy: Medium. Simple On/Off sun sensor scaled by solar elevation (select only 1 solar source).",
+          "sensor_wind": "Wind speed sensor for evapotranspiration modeling.",
+          "sensor_soil": "Soil moisture sensor to track irrigation and drought conditions.",
+          "sensor_battery": "Battery level entity if not integrated in the mower entity."
         }
       },
       "thresholds": {
-        "title": "Grenzwerte & Schutzregeln",
-        "description": "Feinjustierung der Mähbedingungen für Rasengesundheit, Mindesttemperatur und Tierschutz.",
+        "title": "Thresholds & Protection Rules",
+        "description": "Fine-tune environmental conditions for lawn health, minimum temperature, and wildlife protection.",
         "data": {
-          "dew_spread_min": "Min. Taupunktspreizung (°C für trockenen Rasen)",
-          "solar_diff_threshold": "Sonnensensor-Schwellenwert für direkte Sonne (°C)",
-          "min_temp": "Minimale Mäh-Temperatur (°C, schützt vor Kälteschäden)",
-          "heat_limit": "Hitzeschutz-Grenze (°C, schützt vor Rasenbrand)",
-          "moisture_threshold": "Nässe-Schwellenwert (pts, unterhalb gilt als trocken)",
-          "radar_rain_buffer": "Regenradar-Vorlaufzeit (Minuten bis Regen)",
-          "wildlife_enabled": "Igelschutz aktiv (kein Mähen bei Dämmerung & Nacht)",
-          "wildlife_sunrise_offset": "Wartezeit nach Sonnenaufgang (Minuten)",
-          "wildlife_sunset_offset": "Vorlaufzeit vor Sonnenuntergang (Minuten)",
-          "quiet_hours_start": "Beginn der Ruhezeit",
-          "quiet_hours_end": "Ende der Ruhezeit"
+          "dew_spread_min": "Min. Dew Spread (°C for dry grass)",
+          "solar_diff_threshold": "Solar Diff Threshold for Direct Sunshine (°C)",
+          "min_temp": "Minimum Mowing Temperature (°C, turf frost protection)",
+          "heat_limit": "Heat Protection Limit (°C, prevents lawn burn)",
+          "moisture_threshold": "Wetness Score Threshold (pts, below is dry)",
+          "radar_rain_buffer": "Rain Radar Lead Time (minutes to rain)",
+          "wildlife_enabled": "Hedgehog Protection Active (no night/dusk mowing)",
+          "wildlife_sunrise_offset": "Delay After Sunrise (minutes)",
+          "wildlife_sunset_offset": "Lead Time Before Sunset (minutes)",
+          "quiet_hours_start": "Quiet Hours Start",
+          "quiet_hours_end": "Quiet Hours End"
         },
         "data_description": {
-          "dew_spread_min": "Differenz zwischen Temperatur und Taupunkt. Ab 2.5°C bis 3.0°C gilt der Rasen als taugetrocknet.",
-          "solar_diff_threshold": "Ab dieser Differenztemperatur (Standard 10 °C) gilt echte direkte Sonneneinstrahlung; darunter ist es nur diffuse Helligkeit bei Bewölkung.",
-          "min_temp": "Unterhalb dieser Temperatur wird nicht gemäht, um Kälteschäden an Halmen zu vermeiden.",
-          "heat_limit": "Oberhalb dieser Temperatur wird der Mähvorgang pausiert, um Austrocknung zu verhindern.",
-          "moisture_threshold": "Unterhalb dieses Nässe-Scores (Standard 3.0) gilt der Rasen als mähbar trocken.",
-          "radar_rain_buffer": "Vorlaufzeit in Minuten, um den Mäher vor einsetzendem Regen rechtzeitig nach Hause zu schicken.",
-          "wildlife_enabled": "Verhindert Mähfahrten nachts sowie kurz nach Sonnenaufgang und vor Sonnenuntergang zum Schutz von Kleintieren.",
-          "wildlife_sunrise_offset": "Wartezeit in Minuten nach Sonnenaufgang, bevor frühestens gemäht werden darf.",
-          "wildlife_sunset_offset": "Vorlaufzeit in Minuten vor Sonnenuntergang, ab der der Mäher in der Station bleiben muss.",
-          "quiet_hours_start": "Uhrzeit, ab der die Nachtruhe gilt (z.B. 20:00).",
-          "quiet_hours_end": "Uhrzeit, bis zu der die Nachtruhe gilt (z.B. 08:00)."
+          "dew_spread_min": "Difference between ambient temperature and dew point. Above 2.5°C to 3.0°C grass is dry of dew.",
+          "solar_diff_threshold": "Differential temperature threshold (default 10 °C) above which direct sunshine is active; below is diffuse cloud brightness.",
+          "min_temp": "Below this temperature mowing is prohibited to prevent cold-stress damage to grass blades.",
+          "heat_limit": "Above this temperature mowing is paused to protect fragile heat-stressed turf.",
+          "moisture_threshold": "Threshold under which the lawn is considered dry enough to mow (default 3.0 pts).",
+          "radar_rain_buffer": "Lead time in minutes before rain starts to send the mower back home safely.",
+          "wildlife_enabled": "Protects hedgehogs and nocturnal animals by keeping the mower docked from dusk till dawn.",
+          "wildlife_sunrise_offset": "Minutes to wait after sunrise before mowing can begin.",
+          "wildlife_sunset_offset": "Minutes before sunset by which the mower must return to the dock.",
+          "quiet_hours_start": "Start time of nighttime noise restriction (e.g. 20:00).",
+          "quiet_hours_end": "End time of nighttime noise restriction (e.g. 08:00)."
         }
       },
       "mower_management": {
-        "title": "Mähzeiten, Akku & Kantenmähen",
-        "description": "Flächenleistung, Zyklussteuerung und markenspezifische Features.",
+        "title": "Mowing Runtime, Battery & Edge Cutting",
+        "description": "Mowing capacity, multi-cycle scheduling, and brand-specific edge trimming.",
         "data": {
-          "mower_capacity": "Flächenleistung des Mähers (m²/h)",
-          "min_battery_level": "Mindest-Akkustand für Start (%)",
-          "max_run_time": "Max. Laufzeit pro Ausfahrt (Minuten, 0 = Akku leer)",
-          "multi_cycle": "Mehrfach-Zyklen erlauben (nach Laden weiterfahren)",
-          "edge_cut_interval": "Kantenschnitt-Intervall (jeder N-te Start, 0 = aus)",
-          "edge_cut_service": "Eigener Dienst für Kantenschnitt (z.B. landroid_cloud.ots)",
-          "edge_cut_data": "Zusätzliche Dienstdaten (JSON)"
+          "mower_capacity": "Mower Cutting Capacity (m²/h)",
+          "min_battery_level": "Minimum Battery Level for Start (%)",
+          "max_run_time": "Max Runtime per Session (minutes, 0 = until battery low)",
+          "multi_cycle": "Allow Multiple Cycles (continue after recharge)",
+          "edge_cut_interval": "Edge Trim Interval (every N runs, 0 = off)",
+          "edge_cut_service": "Custom Edge Cut Service (e.g. landroid_cloud.ots)",
+          "edge_cut_data": "Custom Service Data (JSON)"
         },
         "data_description": {
-          "mower_capacity": "Netto-Flächenleistung in m²/h (Standard ~50 m²/h für Chaos-Mäher, ~120 m²/h für Bahnenmäher).",
-          "min_battery_level": "Mindest-Akkuladung, bevor MowMaster einen Startbefehl erteilt.",
-          "max_run_time": "Maximale Dauer einer Einzelausfahrt in Minuten (0 bedeutet: Mäher fährt bis zur Akkugrenze).",
-          "multi_cycle": "Erlaubt dem Mäher, nach dem Zwischenladen am selben Tag weiterzumähen, bis das Tagesbudget erfüllt ist.",
-          "edge_cut_interval": "Startet jeden N-ten Mähzyklus als Kantenschnitt (z.B. 3 = jede 3. Ausfahrt).",
-          "edge_cut_service": "Optionaler Home Assistant Dienst für herstellerspezifischen Kantenschnitt.",
-          "edge_cut_data": "Optionale Parameter als JSON für den Kantenschnitt-Dienst."
+          "mower_capacity": "Net area coverage in m²/h (~50 m²/h for random bounce, ~120 m²/h for RTK/systematic).",
+          "min_battery_level": "Minimum battery charge before MowMaster issues a start command.",
+          "max_run_time": "Maximum runtime in minutes for a single run (0 = run until mower returns by battery level).",
+          "multi_cycle": "Allows the mower to make additional runs after recharging if daily target budget is not yet met.",
+          "edge_cut_interval": "Triggers edge trimming every N runs (e.g. 3 = every 3rd run).",
+          "edge_cut_service": "Optional Home Assistant service call for brand-specific boundary/edge cut.",
+          "edge_cut_data": "Optional JSON parameters passed to the edge cut service call."
         }
       }
     }
@@ -241,41 +239,67 @@
   "selector": {
     "mower_type": {
       "options": {
-        "chaos": "Chaos-Prinzip / Begrenzungskabel (Standard)",
-        "systematic": "Systematisch in Bahnen (RTK / LiDAR / Kamera)"
+        "chaos": "Chaos / Boundary Wire (Standard)",
+        "systematic": "Systematic Lanes (RTK / LiDAR / Camera)"
       }
     }
   },
   "services": {
     "set_fertilized": {
-      "name": "Rasen-Düngung eintragen",
-      "description": "Registriert das Datum der letzten Rasendüngung zur genauen Berechnung des Wachstumsschubs.",
+      "name": "Record Fertilization",
+      "description": "Records the date when lawn was fertilized to calculate the biological growth boost.",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to update all)."
+        },
         "date": {
-          "name": "Datum",
-          "description": "Datum der Düngung (Standard ist heute)."
+          "name": "Date",
+          "description": "Date of fertilization (defaults to today)."
         }
       }
     },
     "start_mowing": {
-      "name": "Mähvorgang starten",
-      "description": "Startet den Mähroboter unter Berücksichtigung eventuell konfigurierter Kantenschnitt-Dienste."
+      "name": "Start Mowing",
+      "description": "Dispatches mower honoring configured edge trim settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to start all)."
+        }
+      }
     },
     "dock_mower": {
-      "name": "Mähroboter parken",
-      "description": "Ruft den Mähroboter sofort zur Ladestation zurück."
+      "name": "Park Mower",
+      "description": "Sends mower directly back to the charging station.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to dock all)."
+        }
+      }
     },
     "reset_daily_budget": {
-      "name": "Tagesbudget zurücksetzen",
-      "description": "Setzt die heute bereits gemähten Minuten auf 0 zurück."
+      "name": "Reset Daily Budget",
+      "description": "Resets mowed minutes today to zero.",
+      "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to reset all)."
+        }
+      }
     },
     "set_moisture_score": {
-      "name": "Rasenfeuchte-Score setzen",
-      "description": "Kalibriert oder setzt den internen Rasenfeuchte-Score von MowMaster (0.0 bis 100.0 pts).",
+      "name": "Set Lawn Moisture Score",
+      "description": "Calibrates or sets the internal lawn moisture score of MowMaster (0.0 to 100.0 pts).",
       "fields": {
+        "config_entry_id": {
+          "name": "MowMaster instance",
+          "description": "Optional mower/entry to target (leave empty to calibrate all)."
+        },
         "moisture_score": {
-          "name": "Nässe-Score",
-          "description": "Neuer Wert für den internen Nässe-Score (0 bis 100 pts)."
+          "name": "Moisture Score",
+          "description": "New value for the internal moisture score (0 to 100 pts)."
         }
       }
     }
@@ -283,82 +307,85 @@
   "entity": {
     "binary_sensor": {
       "mowing_permitted": {
-        "name": "Mähfreigabe"
+        "name": "Mowing Permitted"
       },
       "rain_moisture_blocked": {
-        "name": "Nässe- & Regenblockade"
+        "name": "Rain & Moisture Blocked"
       },
       "heat_blocked": {
-        "name": "Hitzeschutz aktiv"
+        "name": "Heat Protection Active"
       },
       "cold_blocked": {
-        "name": "Kälteschutz aktiv"
+        "name": "Cold Protection Active"
       },
       "wildlife_blocked": {
-        "name": "Igelschutz aktiv"
+        "name": "Wildlife Protection Active"
       },
       "quiet_hours_blocked": {
-        "name": "Ruhezeit aktiv"
+        "name": "Quiet Hours Active"
       },
       "seasonal_time_blocked": {
-        "name": "Tageslicht-Blockade (Vor Sonnenaufgang)"
+        "name": "Daylight Block (Sun Below Horizon)"
       },
       "growth_dormant_blocked": {
-        "name": "Kein Mähbedarf / Winterruhe"
+        "name": "No Mowing Needed / Dormant"
+      },
+      "battery_blocked": {
+        "name": "Battery Too Low"
       }
     },
     "sensor": {
       "mow_urgency": {
-        "name": "Mähdringlichkeit"
+        "name": "Mowing Urgency"
       },
       "growth_index": {
-        "name": "Wachstumsindex"
+        "name": "Growth Index"
       },
       "dew_spread": {
-        "name": "Taupunktspreizung"
+        "name": "Dew Spread"
       },
       "dew_point": {
-        "name": "Taupunkt"
+        "name": "Dew Point"
       },
       "moisture_score": {
-        "name": "Rasenfeuchte Score"
+        "name": "Lawn Moisture Score"
       },
       "drying_rate": {
-        "name": "Rasen Abtrocknungsrate"
+        "name": "Lawn Drying Rate"
       },
       "wetting_rate": {
-        "name": "Rasen Befeuchtungsrate"
+        "name": "Lawn Wetting Rate"
       },
       "remaining_budget": {
-        "name": "Verbleibende Mähzeit heute"
+        "name": "Remaining Mowing Time Today"
       },
       "mowed_today": {
-        "name": "Gemähte Zeit heute"
+        "name": "Mowed Time Today"
       },
       "days_since_fertilized": {
-        "name": "Tage seit Düngung"
+        "name": "Days Since Fertilized"
       }
     },
     "switch": {
       "auto_mow": {
-        "name": "Autonome Mähsteuerung"
+        "name": "Autonomous Mowing Control"
       },
       "edge_cut_next": {
-        "name": "Nächster Start: Kantenschnitt"
+        "name": "Next Run: Edge Trim"
       }
     },
     "button": {
       "mark_fertilized": {
-        "name": "Rasen heute gedüngt"
+        "name": "Lawn Fertilized Today"
       },
       "start_mow_now": {
-        "name": "Mähvorgang jetzt starten"
+        "name": "Start Mowing Now"
       },
       "dock_mower": {
-        "name": "Mäher zur Ladestation senden"
+        "name": "Dock Mower"
       },
       "reset_daily_budget": {
-        "name": "Tagesmähzeit zurücksetzen"
+        "name": "Reset Daily Budget"
       }
     }
   }

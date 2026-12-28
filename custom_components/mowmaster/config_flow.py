@@ -7,7 +7,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
@@ -72,133 +72,9 @@ from .const import (
     MOWER_TYPE_SYSTEMATIC,
     SOLAR_SENSOR_KEYS,
 )
+from .discovery import discover_companion_sensors
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def discover_companion_sensors(
-    hass: HomeAssistant,
-    mower_entity: str | None,
-    weather_entity: str | None,
-) -> dict[str, str]:
-    """Auto-discover companion sensors from mower and weather devices/entities."""
-    discovered: dict[str, str] = {}
-    try:
-        from homeassistant.helpers import entity_registry as er
-
-        ent_reg = er.async_get(hass)
-    except Exception:
-        ent_reg = None
-
-    all_states = hass.states.async_all() if hasattr(hass, "states") else []
-
-    # 1. Discover Mower companion entities (Rain sensor & Battery sensor)
-    if mower_entity and "." in mower_entity:
-        mower_slug = mower_entity.split(".", 1)[1].lower()
-        mower_device_id: str | None = None
-        if ent_reg:
-            m_entry = ent_reg.async_get(mower_entity)
-            if m_entry:
-                mower_device_id = m_entry.device_id
-
-        mower_state = hass.states.get(mower_entity)
-        has_native_battery = bool(
-            mower_state
-            and mower_state.attributes
-            and (
-                mower_state.attributes.get("battery_level") is not None
-                or mower_state.attributes.get("battery") is not None
-            )
-        )
-
-        candidate_ids: list[str] = []
-        if ent_reg and mower_device_id:
-            for entry in er.async_entries_for_device(ent_reg, mower_device_id):
-                if not entry.disabled_by:
-                    candidate_ids.append(entry.entity_id)
-
-        for st in all_states:
-            eid = st.entity_id.lower()
-            if (
-                eid.startswith(f"binary_sensor.{mower_slug}_")
-                or eid.startswith(f"sensor.{mower_slug}_")
-                or eid.startswith(f"button.{mower_slug}_")
-            ):
-                if st.entity_id not in candidate_ids:
-                    candidate_ids.append(st.entity_id)
-
-        for cid in candidate_ids:
-            cid_low = cid.lower()
-            st = hass.states.get(cid)
-            dc = str(st.attributes.get("device_class", "")).lower() if st and st.attributes else ""
-
-            if cid_low.startswith("binary_sensor.") and CONF_SENSOR_MOWER_RAIN not in discovered:
-                if any(k in cid_low for k in ("regensensor", "regen", "rain")) or dc == "moisture":
-                    discovered[CONF_SENSOR_MOWER_RAIN] = cid
-            elif (
-                cid_low.startswith("sensor.")
-                and not has_native_battery
-                and CONF_SENSOR_BATTERY not in discovered
-            ):
-                if dc == "battery" or any(k in cid_low for k in ("battery", "akku", "batterie")):
-                    discovered[CONF_SENSOR_BATTERY] = cid
-            elif cid_low.startswith("button.") and CONF_EDGE_CUT_SERVICE not in discovered:
-                if any(k in cid_low for k in ("kantenschnitt", "edge_cut", "edgecut", "border_cut", "border")):
-                    discovered[CONF_EDGE_CUT_SERVICE] = cid
-
-    # 2. Discover Weather companion entities (Dew point, Rain radar, Rain rate, Wind speed)
-    if weather_entity and "." in weather_entity:
-        weather_slug = weather_entity.split(".", 1)[1].lower()
-        weather_device_id: str | None = None
-        weather_config_id: str | None = None
-        if ent_reg:
-            w_entry = ent_reg.async_get(weather_entity)
-            if w_entry:
-                weather_device_id = w_entry.device_id
-                weather_config_id = w_entry.config_entry_id
-
-        w_candidates: list[str] = []
-        if ent_reg and weather_device_id:
-            for entry in er.async_entries_for_device(ent_reg, weather_device_id):
-                if not entry.disabled_by and entry.entity_id.startswith("sensor."):
-                    w_candidates.append(entry.entity_id)
-        if ent_reg and weather_config_id and not w_candidates:
-            for entry in er.async_entries_for_config_entry(ent_reg, weather_config_id):
-                if not entry.disabled_by and entry.entity_id.startswith("sensor."):
-                    w_candidates.append(entry.entity_id)
-
-        for st in all_states:
-            eid = st.entity_id.lower()
-            if eid.startswith(f"sensor.{weather_slug}_") and st.entity_id not in w_candidates:
-                w_candidates.append(st.entity_id)
-
-        for cid in w_candidates:
-            cid_low = cid.lower()
-            if CONF_SENSOR_DEW_POINT not in discovered and any(
-                cid_low.endswith(s) or s in cid_low
-                for s in ("_taupunkt", "_dew_point", "_dewpoint")
-            ):
-                discovered[CONF_SENSOR_DEW_POINT] = cid
-            elif any(
-                k in cid_low for k in ("nachster_niederschlag", "naechster_niederschlag", "next_rain")
-            ):
-                # Always prefer "next rain" timestamp sensor over "current radar" sensor
-                discovered[CONF_SENSOR_RAIN_RADAR] = cid
-            elif CONF_SENSOR_RAIN_RADAR not in discovered and "radar" in cid_low:
-                discovered[CONF_SENSOR_RAIN_RADAR] = cid
-            elif (
-                CONF_SENSOR_RAIN not in discovered
-                and any(cid_low.endswith(s) for s in ("_niederschlag", "_precipitation", "_rain_rate"))
-                and not any(x in cid_low for x in ("wahrscheinlichkeit", "probability", "radar", "nachster"))
-            ):
-                discovered[CONF_SENSOR_RAIN] = cid
-            elif (
-                CONF_SENSOR_WIND not in discovered
-                and any(cid_low.endswith(s) for s in ("_windgeschwindigkeit", "_wind_speed"))
-            ):
-                discovered[CONF_SENSOR_WIND] = cid
-
-    return discovered
 
 
 def build_basic_schema(current: dict[str, Any], include_pro_toggle: bool = False) -> vol.Schema:
@@ -533,19 +409,22 @@ class MowMasterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     else DEFAULT_CAPACITY_CHAOS
                 )
 
-            self._basic_data = user_input
+            configure_pro = bool(user_input.get(CONF_CONFIGURE_PRO, False))
+            self._basic_data = {
+                k: v for k, v in user_input.items() if k != CONF_CONFIGURE_PRO
+            }
 
             # Auto-discover companion sensors from mower and weather devices
             discovered = discover_companion_sensors(
                 self.hass,
-                user_input.get(CONF_MOWER_ENTITY),
-                user_input.get(CONF_WEATHER_ENTITY),
+                self._basic_data.get(CONF_MOWER_ENTITY),
+                self._basic_data.get(CONF_WEATHER_ENTITY),
             )
             for k, v in discovered.items():
                 self._pro_options.setdefault(k, v)
 
             # If user checked Pro configuration, lead directly into Pro setup steps
-            if user_input.get(CONF_CONFIGURE_PRO, False):
+            if configure_pro:
                 return await self.async_step_pro_sensors()
 
             # Otherwise finish immediately with discovered companion sensors pre-configured
@@ -640,21 +519,24 @@ class MowMasterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Get the options flow for this handler."""
-        return MowMasterOptionsFlow(config_entry)
+        return MowMasterOptionsFlow()
 
 
 class MowMasterOptionsFlow(config_entries.OptionsFlow):
     """Handle options flow for MowMaster Basic and Pro settings."""
 
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow using internal _config_entry."""
-        self._config_entry = config_entry
-        self._options = dict(config_entry.options)
+    _options: dict[str, Any] | None = None
+
+    def _get_options(self) -> dict[str, Any]:
+        """Lazily initialize mutable options copy from self.config_entry."""
+        if self._options is None:
+            self._options = dict(self.config_entry.options)
+        return self._options
 
     def _merged_current(self) -> dict[str, Any]:
         """Return merged dictionary of entry data and options."""
-        merged = dict(self._config_entry.data)
-        merged.update(self._options)
+        merged = dict(self.config_entry.data)
+        merged.update(self._get_options())
         return merged
 
     async def async_step_init(
@@ -670,8 +552,30 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Configure basic lawn area, mower type, irrigation, and entities."""
+        opts = self._get_options()
         if user_input is not None:
-            self._options.update(user_input)
+            old_merged = self._merged_current()
+            old_mower = old_merged.get(CONF_MOWER_ENTITY)
+            old_weather = old_merged.get(CONF_WEATHER_ENTITY)
+            new_mower = user_input.get(CONF_MOWER_ENTITY)
+            new_weather = user_input.get(CONF_WEATHER_ENTITY)
+
+            # Clear stale auto-discovered sensors when mower or weather entity changes
+            if new_mower != old_mower or new_weather != old_weather:
+                old_discovered = discover_companion_sensors(
+                    self.hass,
+                    old_mower if new_mower != old_mower else None,
+                    old_weather if new_weather != old_weather else None,
+                )
+                cleared = list(opts.get(CONF_CLEARED_SENSORS, []))
+                for key, old_val in old_discovered.items():
+                    if opts.get(key) == old_val:
+                        opts.pop(key, None)
+                    if key in cleared:
+                        cleared.remove(key)
+                opts[CONF_CLEARED_SENSORS] = cleared
+
+            opts.update(user_input)
             return await self._async_save_options()
 
         return self.async_show_form(
@@ -684,6 +588,7 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
     ) -> config_entries.ConfigFlowResult:
         """Configure optional local weather and soil sensors."""
         errors: dict[str, str] = {}
+        opts = self._get_options()
 
         # Pre-fill with any auto-discovered sensors not yet configured or explicitly cleared
         merged = self._merged_current()
@@ -692,12 +597,12 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
             merged.get(CONF_MOWER_ENTITY),
             merged.get(CONF_WEATHER_ENTITY),
         )
-        cleared = list(self._options.get(CONF_CLEARED_SENSORS, []))
+        cleared = list(opts.get(CONF_CLEARED_SENSORS, []))
         for k, v in discovered.items():
-            if k not in self._options and k not in cleared:
-                self._options[k] = v
+            if k not in opts and k not in cleared:
+                opts[k] = v
 
-        form_defaults = dict(self._options)
+        form_defaults = dict(opts)
 
         if user_input is not None:
             selected_solar = [k for k in SOLAR_SENSOR_KEYS if user_input.get(k)]
@@ -712,14 +617,14 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
                 for key in ALL_SENSOR_KEYS:
                     val = user_input.get(key)
                     if val:
-                        self._options[key] = val
+                        opts[key] = val
                         if key in cleared:
                             cleared.remove(key)
                     else:
-                        if (key in self._options or key in discovered) and key not in cleared:
+                        if (key in opts or key in discovered) and key not in cleared:
                             cleared.append(key)
-                        self._options.pop(key, None)
-                self._options[CONF_CLEARED_SENSORS] = cleared
+                        opts.pop(key, None)
+                opts[CONF_CLEARED_SENSORS] = cleared
                 return await self._async_save_options()
 
         return self.async_show_form(
@@ -732,56 +637,58 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Configure weather thresholds, wildlife and quiet hours."""
+        opts = self._get_options()
         if user_input is not None:
-            self._options.update(user_input)
+            opts.update(user_input)
             return await self._async_save_options()
 
         return self.async_show_form(
             step_id="thresholds",
-            data_schema=build_thresholds_schema(self._options),
+            data_schema=build_thresholds_schema(opts),
         )
 
     async def async_step_mower_management(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Configure runtime limits, battery thresholds, and edge mowing."""
+        opts = self._get_options()
         merged = self._merged_current()
         discovered = discover_companion_sensors(
             self.hass,
             merged.get(CONF_MOWER_ENTITY),
             merged.get(CONF_WEATHER_ENTITY),
         )
-        cleared = list(self._options.get(CONF_CLEARED_SENSORS, []))
+        cleared = list(opts.get(CONF_CLEARED_SENSORS, []))
         if (
             CONF_EDGE_CUT_SERVICE in discovered
-            and CONF_EDGE_CUT_SERVICE not in self._options
+            and CONF_EDGE_CUT_SERVICE not in opts
             and CONF_EDGE_CUT_SERVICE not in cleared
         ):
-            self._options[CONF_EDGE_CUT_SERVICE] = discovered[CONF_EDGE_CUT_SERVICE]
+            opts[CONF_EDGE_CUT_SERVICE] = discovered[CONF_EDGE_CUT_SERVICE]
 
         if user_input is not None:
-            self._options.update(user_input)
+            opts.update(user_input)
             for opt_key in (CONF_EDGE_CUT_SERVICE, CONF_EDGE_CUT_DATA):
                 val = user_input.get(opt_key)
                 if val and str(val).strip():
-                    self._options[opt_key] = str(val).strip()
+                    opts[opt_key] = str(val).strip()
                     if opt_key in cleared:
                         cleared.remove(opt_key)
                 else:
                     if opt_key == CONF_EDGE_CUT_SERVICE and opt_key not in cleared:
                         cleared.append(opt_key)
-                    self._options.pop(opt_key, None)
-            self._options[CONF_CLEARED_SENSORS] = cleared
+                    opts.pop(opt_key, None)
+            opts[CONF_CLEARED_SENSORS] = cleared
             return await self._async_save_options()
 
-        mower_type = self._options.get(
-            CONF_MOWER_TYPE, self._config_entry.data.get(CONF_MOWER_TYPE, DEFAULT_MOWER_TYPE)
+        mower_type = opts.get(
+            CONF_MOWER_TYPE, self.config_entry.data.get(CONF_MOWER_TYPE, DEFAULT_MOWER_TYPE)
         )
         return self.async_show_form(
             step_id="mower_management",
-            data_schema=build_mower_schema(self._options, mower_type),
+            data_schema=build_mower_schema(opts, mower_type),
         )
 
     async def _async_save_options(self) -> config_entries.ConfigFlowResult:
         """Save updated options."""
-        return self.async_create_entry(title="", data=self._options)
+        return self.async_create_entry(title="", data=self._get_options())
