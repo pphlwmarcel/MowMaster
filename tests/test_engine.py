@@ -109,6 +109,9 @@ class TestEngine(unittest.TestCase):
         self.assertTrue(is_time_in_range(time(22, 0), "20:00", "08:00"))
         self.assertTrue(is_time_in_range(time(6, 30), "20:00", "08:00"))
         self.assertFalse(is_time_in_range(time(12, 0), "20:00", "08:00"))
+        self.assertTrue(is_time_in_range(time(22, 0), "22:00:00", "08:00:00"))
+        self.assertFalse(is_time_in_range(time(0, 0), "00:00", "00:00"))
+        self.assertFalse(is_time_in_range(time(12, 0), "invalid", "08:00"))
 
     def test_evaluate_slot_battery_and_horizon_and_radar(self) -> None:
         now = datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc)
@@ -167,3 +170,29 @@ class TestEngine(unittest.TestCase):
         )
         self.assertTrue(res_ok.permitted)
         self.assertEqual(res_ok.blocking_reasons, [])
+
+        # Inverted sunrise/sunset (e.g. extreme timezone offset or future next_rising) must not block 24/7
+        res_inv = evaluate_slot(
+            now=now,
+            current_temp=20.0,
+            dew_point=10.0,
+            weather_condition="sunny",
+            moisture_score=0.0,
+            battery_level=100.0,
+            sunrise=now.replace(hour=21),
+            sunset=now.replace(hour=19),
+            sun_elevation=30.0,
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertFalse(res_inv.wildlife_blocked)
+        self.assertTrue(res_inv.permitted)
+
+    def test_extreme_climate_and_polar_night_and_humidity_zero(self) -> None:
+        self.assertIsInstance(calculate_dew_point(-5.0, 0.0), float)
+        daylight, _ = calculate_photoperiod(75.0, 355)
+        self.assertEqual(daylight, 0.0)
+        idx, factor, _ = calculate_growth_index(gdd=10.0, latitude=75.0, day_of_year=355)
+        self.assertEqual((idx, factor), (0.0, 0.0))

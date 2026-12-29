@@ -448,7 +448,9 @@ def is_time_in_range(now_time: time, start_str: str, end_str: str) -> bool:
     except Exception:
         return False
 
-    if start <= end:
+    if start == end:
+        return False
+    if start < end:
         return start <= now_time <= end
     return now_time >= start or now_time <= end
 
@@ -545,7 +547,7 @@ def evaluate_slot(
 
     # 7. Wildlife Protection Check (Hedgehog / Igelschutz)
     wildlife_blocked = False
-    if wildlife_enabled and sunrise and sunset:
+    if wildlife_enabled and sunrise and sunset and sunrise < sunset:
         safe_start = sunrise + timedelta(minutes=wildlife_sunrise_offset)
         safe_end = sunset - timedelta(minutes=wildlife_sunset_offset)
 

@@ -407,3 +407,138 @@ class TestCoordinatorAndIntegration(unittest.IsolatedAsyncioTestCase):
         c1.entry.runtime_data = None
         await async_unload_entry(hass, c2.entry)
         self.assertFalse(hass.services.has_service(DOMAIN, "start_mowing"))
+
+    async def test_push_handlers_do_not_reset_refresh_timer(self) -> None:
+        hass = FakeHass(
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "docked", {"battery_level": 100}),
+                "weather.test": FakeState("weather.test", "sunny", {"temperature": 20.0, "humidity": 50}),
+                "sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 45.0}),
+                "button.test_edge_cut": FakeState("button.test_edge_cut", "unknown"),
+            }
+        )
+        c = _make_coord(hass, {CONF_EDGE_CUT_SERVICE: "button.test_edge_cut"})
+
+        # 1. unavailable/unknown mower state
+        c._handle_mower_state_change(make_event("docked", "unavailable"))
+        # 2. normal mower state transition
+        c._handle_mower_state_change(make_event("docked", "mowing"))
+        # 3. frequent local sensor / environment update
+        c._handle_environment_change(make_event("20.0", "20.1", "sensor.temp"))
+        # 4. edge-cut start path
+        c.edge_cut_next = True
+        await c.async_start_mowing()
+
+        self.assertEqual(c.set_updated_data_calls, 0)
+        self.assertEqual(c.update_listeners_calls, 4)
+
+    async def test_naive_radar_timestamps_and_weather_entity_as_sensor_temp(self) -> None:
+        naive_near = (DEFAULT_NOW + timedelta(minutes=15)).replace(tzinfo=None).isoformat()
+        hass = FakeHass(
+            temp_unit="°F",
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "docked", {"battery_level": 100}),
+                "weather.test": FakeState(
+                    "weather.test",
+                    "sunny",
+                    {"temperature": 68.0, "temperature_unit": "°F", "humidity": 50},
+                ),
+                "weather.local_station": FakeState(
+                    "weather.local_station",
+                    "partlycloudy",
+                    {"temperature": 71.6, "temperature_unit": "°F"},
+                ),
+                "sensor.radar_naive": FakeState("sensor.radar_naive", naive_near),
+                "sensor.radar_list_naive": FakeState(
+                    "sensor.radar_list_naive",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm",
+                        "data": [{"datetime": naive_near, "value": 0.4}],
+                    },
+                ),
+                "sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 45.0}),
+            },
+        )
+        c = _make_coord(
+            hass,
+            {
+                CONF_SENSOR_TEMP: "weather.local_station",
+                CONF_SENSOR_RAIN_RADAR: "sensor.radar_naive",
+                CONF_RADAR_RAIN_BUFFER: 60,
+            },
+        )
+        r_min, _ = c._read_rain_radar(DEFAULT_NOW, 60)
+        self.assertEqual(r_min, 15.0)
+        c.entry.options[CONF_SENSOR_RAIN_RADAR] = "sensor.radar_list_naive"
+        self.assertEqual(c._read_rain_radar(DEFAULT_NOW, 60), (15.0, 0.4))
+        data = c._calculate_all()
+        self.assertEqual(data["temperature"], 22.0)
+
+    async def test_session_last_seen_not_bumped_while_unavailable_on_save(self) -> None:
+        t0 = DEFAULT_NOW - timedelta(minutes=30)
+        hass = FakeHass(
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "mowing"),
+                "weather.test": FakeState("weather.test", "sunny", {"temperature": 20.0, "humidity": 50}),
+                "sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 45.0}),
+            }
+        )
+        c = _make_coord(hass)
+        c._session_start_time = t0
+        c._session_last_seen = DEFAULT_NOW - timedelta(minutes=10)
+        c._last_mower_state = "mowing"
+        # Mower drops to unavailable for 2 hours before shutdown save
+        hass.states._states["lawn_mower.test"] = FakeState("lawn_mower.test", "unavailable")
+        CLOCK["now"] = DEFAULT_NOW + timedelta(hours=2)
+        await c._async_save()
+        self.assertEqual(c._session_last_seen, DEFAULT_NOW - timedelta(minutes=10))
+
+    async def test_sun_times_inverted_utc_date_alignment(self) -> None:
+        sun_mod = sys.modules["homeassistant.helpers.sun"]
+        orig_fn = sun_mod.get_astral_event_date
+        try:
+            def nz_astral(hass, event, d):
+                # Mimic Auckland (UTC+12) where sunset/sunrise for a single UTC date invert
+                if event == "sunrise":
+                    return DEFAULT_NOW.replace(year=d.year, month=d.month, day=d.day, hour=19, minute=30)
+                return DEFAULT_NOW.replace(year=d.year, month=d.month, day=d.day, hour=5, minute=10)
+
+            sun_mod.get_astral_event_date = nz_astral
+            CLOCK["now"] = DEFAULT_NOW.replace(hour=22, minute=0)
+            hass = FakeHass(
+                states={"sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 25.0})}
+            )
+            c = _make_coord(hass)
+            sr, ss, _, _ = c._get_sun_times(CLOCK["now"])
+            self.assertIsNotNone(sr)
+            self.assertIsNotNone(ss)
+            self.assertLess(sr, ss)
+            self.assertEqual(ss.date(), (CLOCK["now"].date() + timedelta(days=1)))
+        finally:
+            sun_mod.get_astral_event_date = orig_fn
+
+    async def test_sun_times_next_rising_afternoon_fallback_cleared(self) -> None:
+        sun_mod = sys.modules["homeassistant.helpers.sun"]
+        orig_fn = sun_mod.get_astral_event_date
+        try:
+            sun_mod.get_astral_event_date = lambda hass, event, d: None
+            hass = FakeHass(
+                states={
+                    "sun.sun": FakeState(
+                        "sun.sun",
+                        "above_horizon",
+                        {
+                            "elevation": 35.0,
+                            "next_rising": (DEFAULT_NOW + timedelta(hours=15)).isoformat(),
+                            "next_setting": (DEFAULT_NOW + timedelta(hours=6)).isoformat(),
+                        },
+                    )
+                }
+            )
+            c = _make_coord(hass)
+            sr, ss, _, _ = c._get_sun_times(DEFAULT_NOW)
+            self.assertIsNone(sr)
+            self.assertIsNone(ss)
+        finally:
+            sun_mod.get_astral_event_date = orig_fn

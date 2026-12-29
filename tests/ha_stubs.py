@@ -115,9 +115,14 @@ class FakeHass:
         return task
 
 
+_SHARED_CLOCK: dict[str, datetime] = {"now": DEFAULT_NOW}
+
+
 def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, datetime]:
-    """Register minimal homeassistant & voluptuous modules in sys.modules."""
-    clock = dt_clock if dt_clock is not None else {"now": DEFAULT_NOW}
+    """Register minimal homeassistant & voluptuous modules in sys.modules (idempotent)."""
+    if "homeassistant.helpers.sun" in sys.modules and "homeassistant.util.dt" in sys.modules:
+        return _SHARED_CLOCK
+    clock = dt_clock if dt_clock is not None else _SHARED_CLOCK
 
     def mod(name: str, **attrs):
         m = types.ModuleType(name)
@@ -175,9 +180,15 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
             self.name = name
             self.update_interval = update_interval
             self.data = {}
+            self.set_updated_data_calls = 0
+            self.update_listeners_calls = 0
 
         def async_set_updated_data(self, data):
+            self.set_updated_data_calls += 1
             self.data = data
+
+        def async_update_listeners(self):
+            self.update_listeners_calls += 1
 
         async def async_refresh(self):
             self.data = self._calculate_all()

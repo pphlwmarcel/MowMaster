@@ -187,7 +187,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             raw_lmu = stored.get("last_moisture_update")
             if isinstance(raw_lmu, str):
-                parsed_lmu = dt_util.parse_datetime(raw_lmu)
+                parsed_lmu = self._ensure_aware(dt_util.parse_datetime(raw_lmu), now)
                 if parsed_lmu and parsed_lmu <= now:
                     self._last_moisture_update = parsed_lmu
 
@@ -198,7 +198,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             raw_sess = stored.get("session_start_time")
             if isinstance(raw_sess, str):
-                parsed_sess = dt_util.parse_datetime(raw_sess)
+                parsed_sess = self._ensure_aware(dt_util.parse_datetime(raw_sess), now)
                 if (
                     parsed_sess
                     and parsed_sess.date().isoformat() == today_str
@@ -208,7 +208,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._session_restored = True
                     raw_seen = stored.get("session_last_seen")
                     if isinstance(raw_seen, str):
-                        parsed_seen = dt_util.parse_datetime(raw_seen)
+                        parsed_seen = self._ensure_aware(dt_util.parse_datetime(raw_seen), now)
                         if (
                             parsed_seen
                             and parsed_seen.date().isoformat() == today_str
@@ -285,10 +285,13 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_save(self) -> None:
         """Save state to storage."""
+        mower_entity = self._get_opt(CONF_MOWER_ENTITY)
+        mower_st = self.hass.states.get(mower_entity) if mower_entity else None
         if (
             self._session_start_time is not None
             and not self._session_restored
-            and self._last_mower_state in MOWING_STATES
+            and mower_st is not None
+            and (mower_st.state or "").lower() in MOWING_STATES
         ):
             self._session_last_seen = dt_util.now()
 
@@ -350,6 +353,15 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return round(float(val), 2)
 
     @staticmethod
+    def _ensure_aware(dt_obj: datetime | None, ref_now: datetime) -> datetime | None:
+        """Attach reference timezone if a parsed timestamp is timezone-naive."""
+        if dt_obj is None:
+            return None
+        if dt_obj.tzinfo is None and ref_now.tzinfo is not None:
+            return dt_obj.replace(tzinfo=ref_now.tzinfo)
+        return dt_obj
+
+    @staticmethod
     def _convert_solar_to_wm2(val: float, unit: str | None) -> float:
         """Normalize solar illuminance (lx/lux) into approximate irradiance (W/m²)."""
         u = (unit or "").strip().lower()
@@ -393,7 +405,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except (ValueError, TypeError):
                     pass
 
-        parsed_time = dt_util.parse_datetime(st.state)
+        parsed_time = self._ensure_aware(dt_util.parse_datetime(st.state), now)
         if parsed_time:
             diff_min = (parsed_time - now).total_seconds() / 60.0
             # Ignore stale timestamps more than 2 minutes in the past
@@ -414,7 +426,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     f_val = self._convert_precip_to_mm(float(val_raw), unit)
                 except (ValueError, TypeError):
                     continue
-                p_dt = dt_util.parse_datetime(str(dt_raw))
+                p_dt = self._ensure_aware(dt_util.parse_datetime(str(dt_raw)), now)
                 if p_dt:
                     d_min = (p_dt - now).total_seconds() / 60.0
                     if -5.0 <= d_min <= float(radar_buffer):
@@ -486,6 +498,11 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._session_last_seen = None
         self._session_restored = False
 
+    def _publish_data(self, data: dict[str, Any]) -> None:
+        """Update coordinator data and notify listeners without resetting the refresh timer."""
+        self.data = data
+        self.async_update_listeners()
+
     @callback
     def _handle_mower_state_change(self, event: Event) -> None:
         """Handle real-time state changes of the robot mower."""
@@ -500,7 +517,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Ignore unavailable/unknown as the start or end of a session
         if new_val in UNAVAILABLE_STATES:
-            self.async_set_updated_data(self._calculate_all())
+            self._publish_data(self._calculate_all())
             return
 
         should_save = False
@@ -543,13 +560,13 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_mower_state = new_val
         if should_save:
             self.hass.async_create_task(self._async_save())
-        self.async_set_updated_data(self._calculate_all())
+        self._publish_data(self._calculate_all())
 
     @callback
     def _handle_environment_change(self, event: Event) -> None:
         """Handle real-time environmental changes (rain, radar, moisture score)."""
         data = self._calculate_all()
-        self.async_set_updated_data(data)
+        self._publish_data(data)
 
         # Immediately recall mower if acute rain, heat, wildlife, or quiet hours occur while mowing
         if (
@@ -575,7 +592,19 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             sr = sun.get_astral_event_date(self.hass, "sunrise", now.date())
             ss = sun.get_astral_event_date(self.hass, "sunset", now.date())
             if sr and ss:
-                sunrise, sunset = sr, ss
+                # For extreme UTC offsets (e.g. NZ/Eastern AU), sunrise/sunset for the same UTC
+                # date can invert across midnight; align to the local solar day containing `now`.
+                if sr > ss:
+                    if now <= ss:
+                        sr = sun.get_astral_event_date(
+                            self.hass, "sunrise", now.date() - timedelta(days=1)
+                        )
+                    else:
+                        ss = sun.get_astral_event_date(
+                            self.hass, "sunset", now.date() + timedelta(days=1)
+                        )
+                if sr and ss and sr < ss:
+                    sunrise, sunset = sr, ss
         except Exception:
             pass
 
@@ -589,9 +618,15 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     except (ValueError, TypeError):
                         pass
                 if not sunrise and "next_rising" in sun_state.attributes:
-                    sunrise = dt_util.parse_datetime(sun_state.attributes["next_rising"])
+                    sunrise = self._ensure_aware(
+                        dt_util.parse_datetime(str(sun_state.attributes["next_rising"])), now
+                    )
                 if not sunset and "next_setting" in sun_state.attributes:
-                    sunset = dt_util.parse_datetime(sun_state.attributes["next_setting"])
+                    sunset = self._ensure_aware(
+                        dt_util.parse_datetime(str(sun_state.attributes["next_setting"])), now
+                    )
+                if sunrise and sunset and sunrise >= sunset:
+                    sunrise, sunset = None, None
 
         return sunrise, sunset, elevation, above_horizon
 
@@ -697,12 +732,19 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
         day_of_year = now.timetuple().tm_yday
 
-        # 1. Temperature: Prioritize local temperature sensor
+        # 1. Temperature: Prioritize local temperature sensor (also handles weather.* entities)
         current_temp: float | None = None
         temp_sensor = self._get_opt(CONF_SENSOR_TEMP)
         raw_temp, temp_attrs = self._read_optional_float(temp_sensor)
         if raw_temp is not None:
             current_temp = self._convert_temp_to_c(raw_temp, temp_attrs.get(ATTR_UNIT_OF_MEASUREMENT))
+        elif temp_attrs.get(ATTR_TEMPERATURE) is not None:
+            try:
+                t_state = self.hass.states.get(temp_sensor) if temp_sensor else None
+                t_unit = self._get_weather_temp_unit(t_state)
+                current_temp = self._convert_temp_to_c(float(temp_attrs[ATTR_TEMPERATURE]), t_unit)
+            except (ValueError, TypeError):
+                pass
 
         # 2. Weather entity reading (strictly use configured entity)
         weather_entity = self._get_opt(CONF_WEATHER_ENTITY)
@@ -870,14 +912,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
 
         soil_sensor = self._get_opt(CONF_SENSOR_SOIL)
-        soil_pct: float | None = None
-        if soil_sensor:
-            st = self.hass.states.get(soil_sensor)
-            if st and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                try:
-                    soil_pct = float(st.state)
-                except ValueError:
-                    pass
+        soil_pct, _ = self._read_optional_float(soil_sensor)
 
         lawn_irrigated = bool(self._get_opt(CONF_LAWN_IRRIGATED, DEFAULT_LAWN_IRRIGATED))
         fert_factor = calculate_fertilizer_factor(days_since_fert)
@@ -928,14 +963,11 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         score_sensor = self._get_opt(CONF_SENSOR_MOISTURE_SCORE)
         moisture_score: float
         if score_sensor:
-            st = self.hass.states.get(score_sensor)
-            if st and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                try:
-                    moisture_score = round(float(st.state), 1)
-                    self.internal_moisture_score = round(float(st.state), 4)
-                    self._moisture_initialized = True
-                except ValueError:
-                    moisture_score = round(self.internal_moisture_score, 1)
+            raw_score, _ = self._read_optional_float(score_sensor)
+            if raw_score is not None:
+                moisture_score = round(raw_score, 1)
+                self.internal_moisture_score = round(raw_score, 4)
+                self._moisture_initialized = True
             else:
                 moisture_score = round(self.internal_moisture_score, 1)
         else:
@@ -1061,12 +1093,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         battery_level: float | None = None
         batt_sensor = self._get_opt(CONF_SENSOR_BATTERY)
         if batt_sensor:
-            st = self.hass.states.get(batt_sensor)
-            if st and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                try:
-                    battery_level = float(st.state)
-                except ValueError:
-                    pass
+            battery_level, _ = self._read_optional_float(batt_sensor)
         elif mower_state and mower_state.attributes:
             b_val = mower_state.attributes.get(ATTR_BATTERY_LEVEL)
             if b_val is None:
@@ -1260,7 +1287,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self.hass.services.async_call(domain, svc, call_data, blocking=True)
             self.edge_cut_next = False
             await self._async_save()
-            self.async_set_updated_data(self._calculate_all())
+            self._publish_data(self._calculate_all())
             return
 
         _LOGGER.info("MowMaster: Calling lawn_mower.start_mowing for %s", mower_entity)

@@ -1,7 +1,7 @@
 # MowMaster 🌿🤖
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/version-0.2.10-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
+[![Version](https://img.shields.io/badge/version-0.2.11-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) | **Deutsch**
