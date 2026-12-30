@@ -57,8 +57,6 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
    [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
 <!-- ha-marketplace:exclude-end -->
 
-*(On Home Assistant versions before `2026.11`, you can install MowMaster directly via **HACS** without adding a custom repository.)*
-
 ### Option B: Manual Installation
 1. Copy `custom_components/mowmaster` from this repository to `/config/custom_components/mowmaster` in your Home Assistant config directory.
 2. Restart Home Assistant.
