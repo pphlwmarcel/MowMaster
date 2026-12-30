@@ -1,6 +1,6 @@
 # MowMaster 🌿🤖
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
 [![Version](https://img.shields.io/badge/version-0.2.11-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -48,17 +48,22 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 ## 📦 Installation
 
 ### Requirements
-* **Home Assistant:** `2025.11.0` or newer (inline `brand/` icons render natively starting in `2026.3`).
+* **Home Assistant:** `2025.11.0` or newer (inline `brand/` icons render natively starting in `2026.3`; the built-in Marketplace is available starting in `2026.11`).
 
-### Option A: HACS (Recommended)
-1. Open **HACS** in Home Assistant.
-2. Open the three-dot menu in the top right $\rightarrow$ **Custom repositories**.
-3. Add `https://github.com/pphlwmarcel/MowMaster` and select category **Integration**.
-4. Search for **MowMaster**, click **Download**, and restart Home Assistant.
+<!-- ha-marketplace:exclude-start -->
+### Option A: Home Assistant Marketplace (Recommended)
+1. Click the button below to open **MowMaster** directly in your Home Assistant Marketplace — or go to **Settings $\rightarrow$ Marketplace** and search for **MowMaster**:
+
+   [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
+
+2. Click **Install** (or **Download**) and restart Home Assistant.
+
+*(On Home Assistant versions before `2026.11`, you can install MowMaster directly via **HACS** without adding a custom repository.)*
 
 ### Option B: Manual Installation
 1. Copy `custom_components/mowmaster` from this repository to `/config/custom_components/mowmaster` in your Home Assistant config directory.
 2. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ---
 
