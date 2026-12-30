@@ -2,7 +2,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "mowmaster"
-INTEGRATION_VERSION = "0.2.13"
+INTEGRATION_VERSION = "0.2.14"
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,

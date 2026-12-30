@@ -38,6 +38,7 @@ RAIN_CONDITIONS = (
     "gewitter",
 )
 FOG_CONDITION = "fog"
+RADAR_RAIN_THRESHOLD_MM = 0.2
 
 
 def is_rain_condition(weather_condition: str | None) -> bool:
@@ -500,7 +501,7 @@ def evaluate_slot(
             rain_blocked = True
             if "rain_radar_approaching" not in blocking_reasons:
                 blocking_reasons.append("rain_radar_approaching")
-    elif rain_radar_sum is not None and rain_radar_sum >= 0.2:
+    elif rain_radar_sum is not None and rain_radar_sum >= RADAR_RAIN_THRESHOLD_MM:
         rain_blocked = True
         if "rain_radar_approaching" not in blocking_reasons:
             blocking_reasons.append("rain_radar_approaching")

@@ -143,7 +143,8 @@ def discover_companion_sensors(
                 CONF_SENSOR_RAIN not in discovered
                 and any(cid_low.endswith(s) for s in ("_niederschlag", "_precipitation", "_rain_rate"))
                 and not any(
-                    x in cid_low for x in ("wahrscheinlichkeit", "probability", "radar", "nachster")
+                    x in cid_low
+                    for x in ("wahrscheinlichkeit", "probability", "radar", "nachster", "naechster", "next_rain")
                 )
             ):
                 discovered[CONF_SENSOR_RAIN] = cid

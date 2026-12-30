@@ -668,6 +668,9 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
             merged.get(CONF_WEATHER_ENTITY),
         )
         cleared = list(opts.get(CONF_CLEARED_SENSORS, []))
+        had_edge_service = (
+            CONF_EDGE_CUT_SERVICE in opts or CONF_EDGE_CUT_SERVICE in discovered
+        )
         if (
             CONF_EDGE_CUT_SERVICE in discovered
             and CONF_EDGE_CUT_SERVICE not in opts
@@ -684,7 +687,11 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
                     if opt_key in cleared:
                         cleared.remove(opt_key)
                 else:
-                    if opt_key == CONF_EDGE_CUT_SERVICE and opt_key not in cleared:
+                    if (
+                        opt_key == CONF_EDGE_CUT_SERVICE
+                        and had_edge_service
+                        and opt_key not in cleared
+                    ):
                         cleared.append(opt_key)
                     opts.pop(opt_key, None)
             opts[CONF_CLEARED_SENSORS] = cleared

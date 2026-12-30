@@ -80,6 +80,7 @@ from .const import (
 )
 from .discovery import discover_companion_sensors
 from .engine import (
+    RADAR_RAIN_THRESHOLD_MM,
     MoistureStatus,
     calculate_daily_target_minutes,
     calculate_dew_point,
@@ -436,7 +437,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if dt_raw is None or val_raw is None:
                     continue
                 try:
-                    f_val = self._convert_precip_to_mm(float(val_raw), unit)
+                    f_val = max(0.0, self._convert_precip_to_mm(float(val_raw), unit))
                 except (ValueError, TypeError):
                     continue
                 p_dt = self._ensure_aware(dt_util.parse_datetime(str(dt_raw)), now)
@@ -464,10 +465,11 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         future_sum += f_val
                     if f_val > 0.0 and first_rain_min is None:
                         first_rain_min = max(0.1, round(d_min, 1))
-            if first_rain_min is not None:
+            # Only report arrival time when buffer-scoped precipitation reaches the threshold,
+            # preventing single trace blips from bypassing rate scaling.
+            if first_rain_min is not None and future_sum >= RADAR_RAIN_THRESHOLD_MM:
                 radar_minutes = first_rain_min
-            if radar_sum is None:
-                radar_sum = round(future_sum, 2)
+            radar_sum = round(future_sum, 2)
         else:
             try:
                 val = float(st.state)
@@ -479,6 +481,8 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     if unit in ("s", "sec", "seconds"):
                         val = val / 60.0
+                    elif unit in ("h", "hr", "hrs", "hour", "hours"):
+                        val = val * 60.0
                     # Only treat positive values > 0 as a countdown in minutes
                     if val > 0.0:
                         radar_minutes = round(val, 1)
@@ -791,15 +795,18 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # 1. Temperature: Prioritize local temperature sensor (also handles weather.* entities)
         current_temp: float | None = None
+        has_local_temp = False
         temp_sensor = self._get_opt(CONF_SENSOR_TEMP)
         raw_temp, temp_attrs = self._read_optional_float(temp_sensor)
         if raw_temp is not None:
             current_temp = self._convert_temp_to_c(raw_temp, temp_attrs.get(ATTR_UNIT_OF_MEASUREMENT))
+            has_local_temp = True
         elif temp_attrs.get(ATTR_TEMPERATURE) is not None:
             try:
                 t_state = self.hass.states.get(temp_sensor) if temp_sensor else None
                 t_unit = self._get_weather_temp_unit(t_state)
                 current_temp = self._convert_temp_to_c(float(temp_attrs[ATTR_TEMPERATURE]), t_unit)
+                has_local_temp = True
             except (ValueError, TypeError):
                 pass
 
@@ -827,14 +834,16 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except (ValueError, TypeError):
                     pass
 
+        has_real_temp = current_temp is not None
         if current_temp is None:
             current_temp = 10.0
 
-        # Track actual observed daily min and max temperatures
-        if self._observed_t_max is None or current_temp > self._observed_t_max:
-            self._observed_t_max = current_temp
-        if self._observed_t_min is None or current_temp < self._observed_t_min:
-            self._observed_t_min = current_temp
+        # Track actual observed daily min and max temperatures (skip fallback value)
+        if has_real_temp:
+            if self._observed_t_max is None or current_temp > self._observed_t_max:
+                self._observed_t_max = current_temp
+            if self._observed_t_min is None or current_temp < self._observed_t_min:
+                self._observed_t_min = current_temp
 
         # Override humidity with local sensor if configured
         hum_sensor = self._get_opt(CONF_SENSOR_HUMIDITY)
@@ -849,8 +858,16 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             and self._cached_t_max is not None
             and self._cached_t_min is not None
         ):
-            t_max = max(self._cached_t_max, self._observed_t_max)
-            t_min = min(self._cached_t_min, self._observed_t_min)
+            t_max = (
+                max(self._cached_t_max, self._observed_t_max)
+                if self._observed_t_max is not None
+                else self._cached_t_max
+            )
+            t_min = (
+                min(self._cached_t_min, self._observed_t_min)
+                if self._observed_t_min is not None
+                else self._cached_t_min
+            )
         else:
             t_max = self._observed_t_max if self._observed_t_max is not None else current_temp
             t_min = (
@@ -862,7 +879,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 4. Dew point calculation or measurement
         dew_point: float
         dew_sensor = self._get_opt(CONF_SENSOR_DEW_POINT)
-        local_temp_and_hum = bool(temp_sensor and hum_sensor)
+        local_temp_and_hum = has_local_temp and (raw_hum is not None)
         if dew_sensor and not local_temp_and_hum:
             raw_dew, dew_attrs = self._read_optional_float(dew_sensor)
             if raw_dew is not None:
@@ -1355,15 +1372,25 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except Exception as err:
                     _LOGGER.warning("Could not parse edge cut service data: %s", err)
 
-            _LOGGER.info("MowMaster: Calling edge cut %s.%s with %s", domain, svc, call_data)
-            await self.hass.services.async_call(domain, svc, call_data, blocking=True)
-            if interval_edge_due:
-                self._pending_edge_cut_run = next_run_number
-                self._pending_edge_cut_at = now
-            self.edge_cut_next = False
-            await self._async_save()
-            self._publish_data(self._calculate_all())
-            return
+            if (
+                domain in ("button", "input_button")
+                and svc == "press"
+                and call_data.get("entity_id") == mower_entity
+            ):
+                _LOGGER.warning(
+                    "MowMaster: No target button found for '%s'; falling back to lawn_mower.start_mowing.",
+                    edge_str,
+                )
+            else:
+                _LOGGER.info("MowMaster: Calling edge cut %s.%s with %s", domain, svc, call_data)
+                await self.hass.services.async_call(domain, svc, call_data, blocking=True)
+                if interval_edge_due:
+                    self._pending_edge_cut_run = next_run_number
+                    self._pending_edge_cut_at = now
+                self.edge_cut_next = False
+                await self._async_save()
+                self._publish_data(self._calculate_all())
+                return
 
         _LOGGER.info("MowMaster: Calling lawn_mower.start_mowing for %s", mower_entity)
         await self.hass.services.async_call(
