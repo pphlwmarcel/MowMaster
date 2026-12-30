@@ -3,6 +3,11 @@ description: Suggest a new feature, sensor support, or auto-discovery pattern fo
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! For details on which entity attributes or sensor samples help evaluate new integrations, radar formats, or auto-discovery patterns, see [Reporting Issues & Feature Requests](https://github.com/pphlwmarcel/MowMaster/blob/main/docs/Reporting-Issues-and-Feature-Requests.md).
+
   - type: textarea
     id: problem
     attributes:

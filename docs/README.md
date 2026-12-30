@@ -15,6 +15,7 @@ Welcome to the complete documentation for **MowMaster**, the intelligent robotic
 | [Edge Cutting & Brands](Edge-Cutting-and-Brands.md) | Direct entities vs. custom services, JSON payloads, retry guard, and brand-neutral patterns. | Pro users |
 | [Recipes & Automations](Recipes-and-Automations.md) | Ready-to-use YAML for sensor-only mode, multi-mower services, calibration, and dashboard cards. | Users |
 | [Troubleshooting & FAQ](Troubleshooting-and-FAQ.md) | Diagnosing `blocking_reasons`, `dew_wet` vs. `surface_wet`, entity naming, DST, and bug reporting. | Support / self-help |
+| [Reporting Issues & Feature Requests](Reporting-Issues-and-Feature-Requests.md) | Exactly which data to include, where to find it in Home Assistant, debug logging, and privacy checklist. | Users / contributors |
 | [Developer Guide](Developer-Guide.md) | Architecture boundaries, data flow diagram, state machine, storage schema, tests, and release checklist. | Contributors |
 
 ## Quick Links

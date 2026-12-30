@@ -57,4 +57,4 @@ Common causes (each logs a clear warning):
 
 1. Open **Settings → Devices & services → MowMaster → ⋮ → Enable debug logging**.
 2. Reproduce the issue, then disable debug logging to download the log file.
-3. Open a [Bug Report](https://github.com/pphlwmarcel/MowMaster/issues/new?template=bug_report.yml) (remove exact coordinates, tokens, and personal details before submitting).
+3. Open a [Bug Report](https://github.com/pphlwmarcel/MowMaster/issues/new?template=bug_report.yml) following [Reporting Issues & Feature Requests](Reporting-Issues-and-Feature-Requests.md) (remove exact coordinates, tokens, and personal details before submitting).

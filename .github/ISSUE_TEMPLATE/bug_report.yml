@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Thanks for reporting a bug! Filling out the fields below helps reproduce and fix issues without extra back-and-forth.
+        **Need help finding these values?** See [Reporting Issues & Feature Requests](https://github.com/pphlwmarcel/MowMaster/blob/main/docs/Reporting-Issues-and-Feature-Requests.md) for step-by-step instructions (states, forecasts, debug logs).
         **Privacy note:** Please remove exact home coordinates, tokens, or personal details before submitting.
 
   - type: dropdown
