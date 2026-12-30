@@ -2,7 +2,7 @@
 
 Welcome to the complete documentation for **MowMaster**, the intelligent robotic lawn mower slot and growth controller for Home Assistant.
 
-> Keeping documentation in `docs/` versions every guide alongside the code in commits and pull requests. All pages use standard relative links and Mermaid diagrams so they render cleanly on GitHub and can also be mirrored into a GitHub Wiki if desired.
+> Keeping documentation in `docs/` versions every guide alongside the code in commits and pull requests.
 
 ## Navigation
 
