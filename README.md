@@ -36,7 +36,7 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 * **Cold & heat protection:** Blocks mowing in cold weather ($< 9\,^\circ\text{C}$, protecting frost-prone blades) and extreme heat ($\ge 28\,^\circ\text{C}$, preventing turf stress).
 * **Daylight protection:** Blocks mowing while the sun is below the horizon (the morning start emerges physically from dew spread, moisture balance, minimum temperature, and wildlife sunrise offset).
 * **Wildlife protection & quiet hours:** Prevents mowing between sunset and sunrise (with configurable dawn/dusk offsets to protect hedgehogs and nocturnal wildlife) as well as during configured quiet hours. A running mower is automatically recalled when rain, heat, wildlife protection, or quiet hours begin.
-* **Automatic unit normalization:** Supports `°C`/`°F`/`K` (including `°C`/`°F` temperature deltas for solar differential sensors), wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`), precipitation (`mm`, `in`), and solar irradiance (`W/m²`) or illuminance (`lx`/`lux`, automatically converted to `W/m²`).
+* **Automatic unit normalization:** Supports `°C`/`°F`/`K` (including `°C`/`°F` temperature deltas for solar differential sensors), wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`, `Bft`), precipitation/rates (`mm`, `mm/h`, `mm/hr`, `l/m²/h`, `in`, `in/h`, `in/hr`), and solar irradiance (`W/m²`, `kW/m²`) or illuminance (`lx`/`klx`, automatically converted to `W/m²`).
 
 ### 4. Runtime, Multi-Cycle & Edge Management
 * **Early recall (anti-overmowing):** Docks oversized mowers on small lawns as soon as the daily target budget or max single-session runtime is reached.
@@ -164,6 +164,12 @@ action: mowmaster.set_moisture_score
 data:
   moisture_score: 50
 ```
+
+---
+
+## 📚 Full Documentation
+
+Detailed guides covering every setting, complete mathematical formulas with worked examples, unit conversions, auto-discovery rules, edge-cutting patterns, automation recipes, troubleshooting, and developer architecture are available in **[docs/](docs/README.md)**.
 
 ---
 

@@ -36,7 +36,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 * **Kälte- & Hitzeschutz:** Kein Mähen bei Kälte ($< 9\,^\circ\text{C}$, Schutz vor gebrochenen/gefrorenen Halmen) oder extremer Hitze ($\ge 28\,^\circ\text{C}$, Schutz vor Rasenverbrennung).
 * **Tageslicht-Schutz:** Kein Mähen, solange die Sonne unter dem Horizont steht (der optimale Morgenstart ergibt sich physikalisch aus Taupunktspreizung, Feuchtekonto, Mindesttemperatur und Igelschutz-Nachlauf).
 * **Igelschutz & Ruhezeiten:** Kein Mähen zwischen Sonnenuntergang und Sonnenaufgang (inkl. einstellbarer Vor-/Nachlaufzeiten zum Schutz dämmerungsaktiver Kleintiere) sowie innerhalb definierter Ruhezeiten. Ein laufender Mäher wird bei Beginn von Regen, Hitze, Igelschutz oder Ruhezeit automatisch zurückgerufen.
-* **Automatische Einheiten-Normalisierung:** Unterstützt `°C`/`°F`/`K` (inkl. Differenztemperaturen `°C`/`°F` für Sonnensensoren), Wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`), Niederschlag (`mm`, `in`) sowie Solarstrahlung (`W/m²`) und Beleuchtungsstärke (`lx`/`lux`, automatisch nach `W/m²` umgerechnet).
+* **Automatische Einheiten-Normalisierung:** Unterstützt `°C`/`°F`/`K` (inkl. Differenztemperaturen `°C`/`°F` für Sonnensensoren), Wind (`km/h`, `m/s`, `mph`, `kn`, `ft/s`, `Bft`), Niederschlag/Raten (`mm`, `mm/h`, `mm/hr`, `l/m²/h`, `in`, `in/h`, `in/hr`) sowie Solarstrahlung (`W/m²`, `kW/m²`) und Beleuchtungsstärke (`lx`/`klx`, automatisch nach `W/m²` umgerechnet).
 
 ### 4. Intelligentes Laufzeit-, Zyklus- & Kanten-Management
 * **Anti-Overmowing (Early Recall):** Holt überdimensionierte Mäher auf kleinen Flächen nach Erreichen des täglichen Mähbudgets (oder der maximalen Einzellaufzeit) vorzeitig in die Ladestation zurück.
@@ -164,6 +164,12 @@ action: mowmaster.set_moisture_score
 data:
   moisture_score: 50
 ```
+
+---
+
+## 📚 Vollständige Dokumentation
+
+Ausführliche Guides (auf Englisch) zu allen Einstellungen, kompletten Berechnungsformeln inkl. Rechenbeispielen, Einheiten-Konvertierung, Auto-Discovery-Regeln, Kantenmähen, Automations-Rezepten, Troubleshooting und Entwickler-Architektur findest du unter **[docs/](docs/README.md)**.
 
 ---
 
