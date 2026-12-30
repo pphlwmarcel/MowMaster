@@ -1,0 +1,122 @@
+name: Sync docs to GitHub Wiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - ".github/workflows/sync-wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Mirror docs/ to Wiki
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          path: repo
+
+      - name: Checkout wiki repository
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+          persist-credentials: true
+
+      - name: Sync markdown files and rewrite links
+        env:
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import pathlib
+          import re
+
+          repo_name = os.environ["REPO_NAME"]
+          base_blob = f"https://github.com/{repo_name}/blob/main"
+          src_dir = pathlib.Path("repo/docs")
+          wiki_dir = pathlib.Path("wiki")
+
+          def rewrite_line(line: str) -> str:
+              def repl(match: re.Match[str]) -> str:
+                  label, target = match.group(1), match.group(2)
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      return match.group(0)
+                  path_part, sep, anchor = target.partition("#")
+                  suffix = f"#{anchor}" if sep else ""
+                  if path_part.startswith("../"):
+                      rel = path_part[3:]
+                      return f"[{label}]({base_blob}/{rel}{suffix})"
+                  if path_part == "README.md":
+                      return f"[{label}](Home{suffix})"
+                  if path_part.endswith(".md") and "/" not in path_part:
+                      page = path_part[:-3]
+                      return f"[{label}]({page}{suffix})"
+                  return match.group(0)
+
+              return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", repl, line)
+
+          def rewrite_markdown(text: str) -> str:
+              out = []
+              in_fence = False
+              for line in text.splitlines():
+                  if line.lstrip().startswith(("```", "~~~")):
+                      in_fence = not in_fence
+                      out.append(line)
+                  elif in_fence:
+                      out.append(line)
+                  else:
+                      out.append(rewrite_line(line))
+              return "\n".join(out) + "\n"
+
+          expected_files: set[str] = {"_Sidebar.md", "_Footer.md"}
+          for md_path in sorted(src_dir.glob("*.md")):
+              dest_name = "Home.md" if md_path.name == "README.md" else md_path.name
+              expected_files.add(dest_name)
+              converted = rewrite_markdown(md_path.read_text(encoding="utf-8"))
+              (wiki_dir / dest_name).write_text(converted, encoding="utf-8")
+
+          # Build _Sidebar.md from docs/README.md navigation links
+          sidebar_lines = ["### MowMaster", "", "- [Home](Home)"]
+          index_text = (src_dir / "README.md").read_text(encoding="utf-8")
+          for match in re.finditer(r"^\|\s*\[([^\]]+)\]\(([^)#]+\.md)\)\s*\|", index_text, re.M):
+              title, target = match.group(1), match.group(2)
+              page = "Home" if target == "README.md" else target[:-3]
+              sidebar_lines.append(f"- [{title}]({page})")
+          (wiki_dir / "_Sidebar.md").write_text("\n".join(sidebar_lines) + "\n", encoding="utf-8")
+
+          footer = (
+              f"Documentation mirrored from [`docs/`](https://github.com/{repo_name}/tree/main/docs) · "
+              f"[Issues](https://github.com/{repo_name}/issues) · "
+              f"[Releases](https://github.com/{repo_name}/releases)\n"
+          )
+          (wiki_dir / "_Footer.md").write_text(footer, encoding="utf-8")
+
+          # Remove stale markdown pages that no longer exist in docs/
+          for existing in list(wiki_dir.glob("*.md")):
+              if existing.name not in expected_files:
+                  existing.unlink()
+          EOF
+
+      - name: Commit and push wiki changes
+        working-directory: wiki
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Wiki is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Sync docs/ to wiki"
+          git push
