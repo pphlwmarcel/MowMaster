@@ -58,8 +58,6 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 
 2. Click **Install** (or **Download**) and restart Home Assistant.
 
-*(On Home Assistant versions before `2026.11`, you can install MowMaster directly via **HACS** without adding a custom repository.)*
-
 ### Option B: Manual Installation
 1. Copy `custom_components/mowmaster` from this repository to `/config/custom_components/mowmaster` in your Home Assistant config directory.
 2. Restart Home Assistant.
