@@ -8,7 +8,7 @@ import types
 import unittest
 from unittest.mock import AsyncMock
 
-from tests.ha_stubs import DEFAULT_NOW, FakeHass, FakeState, install_ha_stubs, make_event
+from tests.ha_stubs import DEFAULT_NOW, FakeHass, FakeServices, FakeState, install_ha_stubs, make_event
 
 CLOCK = install_ha_stubs()
 
@@ -32,14 +32,17 @@ from custom_components.mowmaster.const import (  # noqa: E402
     CONF_MOWER_ENTITY,
     CONF_MOWER_TYPE,
     CONF_RADAR_RAIN_BUFFER,
+    CONF_SENSOR_BATTERY,
     CONF_SENSOR_DEW_POINT,
     CONF_SENSOR_HUMIDITY,
+    CONF_SENSOR_MOISTURE_SCORE,
     CONF_SENSOR_MOWER_RAIN,
     CONF_SENSOR_RAIN,
     CONF_SENSOR_RAIN_RADAR,
     CONF_SENSOR_SOLAR,
     CONF_SENSOR_SOLAR_DIFF,
     CONF_SENSOR_TEMP,
+    CONF_SENSOR_WIND,
     CONF_WEATHER_ENTITY,
     CONF_WILDLIFE_ENABLED,
     DOMAIN,
@@ -725,7 +728,7 @@ class TestCoordinatorAndIntegration(unittest.IsolatedAsyncioTestCase):
 
         # New setup doesn't pin default capacity in entry.data
         flow = MowMasterConfigFlow()
-        flow.hass = hass
+        flow.hass = FakeHass(states=hass.states._states)
         flow.async_set_unique_id = AsyncMock()
         flow._abort_if_unique_id_configured = lambda: None
         created = await flow.async_step_user(
@@ -890,8 +893,9 @@ class TestCoordinatorAndIntegration(unittest.IsolatedAsyncioTestCase):
         await c.async_start_mowing()
         self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
 
-        # Explicit JSON entity_id override still dispatches button.press
+        # Explicit JSON entity_id override still dispatches button.press when target exists
         hass.services.calls.clear()
+        hass.states._states["button.custom_edge"] = FakeState("button.custom_edge", "unknown")
         c.entry.options[CONF_EDGE_CUT_DATA] = '{"entity_id": "button.custom_edge"}'
         await c.async_start_mowing()
         self.assertEqual(
@@ -938,3 +942,632 @@ class TestCoordinatorAndIntegration(unittest.IsolatedAsyncioTestCase):
         flow_b.config_entry = entry_b
         saved_b = await flow_b.async_step_mower_management({CONF_EDGE_CUT_SERVICE: ""})
         self.assertIn(CONF_EDGE_CUT_SERVICE, saved_b["data"][CONF_CLEARED_SENSORS])
+
+    async def test_adversarial_discovery_battery_siblings_and_buttons(self) -> None:
+        hass = FakeHass(
+            states={
+                "lawn_mower.mow": FakeState("lawn_mower.mow", "docked"),
+                "lawn_mower.mow_mini": FakeState("lawn_mower.mow_mini", "docked"),
+                "binary_sensor.mow_mini_rain": FakeState("binary_sensor.mow_mini_rain", "off"),
+                "sensor.mow_battery_voltage": FakeState(
+                    "sensor.mow_battery_voltage", "20.4", {"device_class": "voltage", "unit_of_measurement": "V"}
+                ),
+                "sensor.mow_battery_temperature": FakeState(
+                    "sensor.mow_battery_temperature", "24.0", {"device_class": "temperature", "unit_of_measurement": "°C"}
+                ),
+                "sensor.mow_battery_cycles": FakeState("sensor.mow_battery_cycles", "142"),
+                "sensor.mow_battery_charge": FakeState(
+                    "sensor.mow_battery_charge", "92", {"unit_of_measurement": "%"}
+                ),
+                "sensor.mow_battery": FakeState(
+                    "sensor.mow_battery", "95", {"device_class": "battery", "unit_of_measurement": "%"}
+                ),
+                "button.mow_border_cut_reset": FakeState("button.mow_border_cut_reset", "unknown"),
+                "button.mow_edge_cut_disable": FakeState("button.mow_edge_cut_disable", "unknown"),
+                "button.mow_edge_cut": FakeState("button.mow_edge_cut", "unknown"),
+                "weather.home": FakeState("weather.home", "sunny"),
+                "weather.home_garden": FakeState("weather.home_garden", "rainy"),
+                "sensor.home_garden_dew_point": FakeState("sensor.home_garden_dew_point", "12.0"),
+                "sensor.home_dew_point": FakeState("sensor.home_dew_point", "10.0"),
+            }
+        )
+        found = discover_companion_sensors(hass, "lawn_mower.mow", "weather.home")
+        self.assertNotIn(CONF_SENSOR_MOWER_RAIN, found)
+        self.assertEqual(found.get(CONF_SENSOR_BATTERY), "sensor.mow_battery")
+        self.assertEqual(found.get(CONF_EDGE_CUT_SERVICE), "button.mow_edge_cut")
+        self.assertEqual(found.get(CONF_SENSOR_DEW_POINT), "sensor.home_dew_point")
+
+        # When device registry provides candidates, slug fallback must not pull sibling entities
+        er_mod = sys.modules["homeassistant.helpers.entity_registry"]
+        orig_get = er_mod.async_get
+        orig_for_dev = er_mod.async_entries_for_device
+        try:
+            class _FakeRegEntry:
+                def __init__(self, entity_id, device_id=None, config_entry_id=None, disabled_by=None):
+                    self.entity_id = entity_id
+                    self.device_id = device_id
+                    self.config_entry_id = config_entry_id
+                    self.disabled_by = disabled_by
+
+            class _FakeReg:
+                def async_get(self, eid):
+                    if eid == "lawn_mower.mow":
+                        return _FakeRegEntry(eid, device_id="dev_mow")
+                    return None
+
+            er_mod.async_get = lambda h: _FakeReg()
+            er_mod.async_entries_for_device = lambda reg, dev_id: (
+                [_FakeRegEntry("sensor.mow_battery_charge", device_id="dev_mow")]
+                if dev_id == "dev_mow"
+                else []
+            )
+            found_reg = discover_companion_sensors(hass, "lawn_mower.mow", None)
+            self.assertEqual(found_reg.get(CONF_SENSOR_BATTERY), "sensor.mow_battery_charge")
+            self.assertNotIn(CONF_EDGE_CUT_SERVICE, found_reg)
+        finally:
+            er_mod.async_get = orig_get
+            er_mod.async_entries_for_device = orig_for_dev
+
+    async def test_deleted_edge_entity_and_service_errors_and_units_and_rain_warn(self) -> None:
+        ha_exc = sys.modules["homeassistant.exceptions"].HomeAssistantError
+        hass = FakeHass(
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "docked", {"battery_level": 100}),
+                "weather.test": FakeState("weather.test", "sunny", {"temperature": 20.0, "humidity": 50}),
+                "sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 45.0}),
+                "sensor.wind_bft": FakeState("sensor.wind_bft", "5", {"unit_of_measurement": "Bft"}),
+                "sensor.solar_klx": FakeState("sensor.solar_klx", "50", {"unit_of_measurement": "klx"}),
+                "sensor.rain_today": FakeState(
+                    "sensor.rain_today",
+                    "0.0",
+                    {"unit_of_measurement": "mm", "state_class": "total_increasing"},
+                ),
+            }
+        )
+        c = _make_coord(
+            hass,
+            {
+                CONF_EDGE_CUT_INTERVAL: 1,
+                CONF_EDGE_CUT_SERVICE: "button.old_mower_edge_cut",
+                CONF_SENSOR_WIND: "sensor.wind_bft",
+                CONF_SENSOR_SOLAR: "sensor.solar_klx",
+                CONF_SENSOR_RAIN: "sensor.rain_today",
+            },
+        )
+        # Deleted direct button entity falls back to lawn_mower.start_mowing instead of calling button.old_mower_edge_cut
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
+
+        # Unit conversions: 5 Bft -> 34 km/h, 50 klx -> ~416.7 W/m²
+        self.assertEqual(c._convert_wind_to_kmh(5.0, "Bft"), 34.0)
+        self.assertEqual(c._convert_wind_to_kmh(15.0, "beaufort"), 120.0)
+        self.assertAlmostEqual(c._convert_solar_to_wm2(50.0, "klx"), 416.7, delta=0.1)
+
+        # Cumulative rain sensor logs warning once per entity
+        with self.assertLogs("custom_components.mowmaster.coordinator", level="WARNING") as cm:
+            c._calculate_all()
+        self.assertTrue(any("total_increasing" in msg for msg in cm.output))
+        c._calculate_all()
+        self.assertIn("sensor.rain_today", c._warned_cumulative_rain_sensors)
+
+        # HomeAssistantError on edge-cut, start_mowing, and dock_mower must not propagate or clear edge_cut_next
+        async def fail_call(domain, service, data, blocking=False, return_response=False):
+            raise ha_exc("cloud timeout")
+
+        hass.services.async_call = fail_call
+        hass.states._states["button.live_edge"] = FakeState("button.live_edge", "unknown")
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "button.live_edge"
+        c.edge_cut_next = True
+        await c.async_start_mowing()
+        self.assertTrue(c.edge_cut_next)
+        self.assertIsNone(c._pending_edge_cut_run)
+
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = ""
+        await c.async_start_mowing()
+        await c.async_dock_mower()
+
+    async def test_adversarial_discovery_round2(self) -> None:
+        hass = FakeHass(
+            states={
+                "lawn_mower.luba": FakeState("lawn_mower.luba", "docked", {"battery": {"percent": 80}}),
+                "button.luba_delete_border": FakeState("button.luba_delete_border", "unknown"),
+                "button.luba_border_cut_off": FakeState("button.luba_border_cut_off", "unknown"),
+                "button.luba_edge_cut": FakeState("button.luba_edge_cut", "unknown"),
+                "binary_sensor.luba_terrain_mode": FakeState("binary_sensor.luba_terrain_mode", "on"),
+                "binary_sensor.luba_rain_sensor_enabled": FakeState("binary_sensor.luba_rain_sensor_enabled", "on"),
+                "binary_sensor.luba_rain_delay": FakeState(
+                    "binary_sensor.luba_rain_delay", "off", {"device_class": "moisture"}
+                ),
+                "binary_sensor.luba_rain_detected": FakeState(
+                    "binary_sensor.luba_rain_detected", "off", {"device_class": "moisture"}
+                ),
+                "sensor.luba_rtk_battery": FakeState(
+                    "sensor.luba_rtk_battery", "40", {"device_class": "battery", "unit_of_measurement": "%"}
+                ),
+                "sensor.luba_battery_wear": FakeState(
+                    "sensor.luba_battery_wear", "12", {"unit_of_measurement": "%"}
+                ),
+                "sensor.luba_battery": FakeState(
+                    "sensor.luba_battery", "95", {"device_class": "battery", "unit_of_measurement": "%"}
+                ),
+                "weather.home": FakeState("weather.home", "sunny"),
+                "sensor.home_dew_point_tomorrow": FakeState("sensor.home_dew_point_tomorrow", "15.0"),
+                "sensor.home_dew_point": FakeState("sensor.home_dew_point", "10.0"),
+                "sensor.home_next_rain": FakeState("sensor.home_next_rain", "unknown"),
+                "sensor.home_next_rain_probability": FakeState(
+                    "sensor.home_next_rain_probability", "20", {"unit_of_measurement": "%"}
+                ),
+                "sensor.home_radar_distance": FakeState(
+                    "sensor.home_radar_distance", "12", {"unit_of_measurement": "km"}
+                ),
+                "sensor.home_daily_precipitation": FakeState(
+                    "sensor.home_daily_precipitation",
+                    "5.2",
+                    {"unit_of_measurement": "mm", "state_class": "total_increasing"},
+                ),
+                "sensor.home_max_wind_speed": FakeState("sensor.home_max_wind_speed", "30"),
+                "sensor.home_wind_speed": FakeState("sensor.home_wind_speed", "10"),
+                "sensor.other_city_dew_point": FakeState("sensor.other_city_dew_point", "8.0"),
+            }
+        )
+        found = discover_companion_sensors(hass, "lawn_mower.luba", "weather.home")
+        self.assertEqual(found.get(CONF_EDGE_CUT_SERVICE), "button.luba_edge_cut")
+        self.assertEqual(found.get(CONF_SENSOR_MOWER_RAIN), "binary_sensor.luba_rain_detected")
+        self.assertEqual(found.get(CONF_SENSOR_BATTERY), "sensor.luba_battery")
+        self.assertEqual(found.get(CONF_SENSOR_DEW_POINT), "sensor.home_dew_point")
+        self.assertEqual(found.get(CONF_SENSOR_RAIN_RADAR), "sensor.home_next_rain")
+        self.assertNotIn(CONF_SENSOR_RAIN, found)
+        self.assertEqual(found.get(CONF_SENSOR_WIND), "sensor.home_wind_speed")
+
+        # Multi-station weather config entry must not leak other_city sensors
+        er_mod = sys.modules["homeassistant.helpers.entity_registry"]
+        orig_get = er_mod.async_get
+        orig_for_dev = er_mod.async_entries_for_device
+        orig_for_cfg = er_mod.async_entries_for_config_entry
+        try:
+            class _RegEntry:
+                def __init__(self, entity_id, device_id=None, config_entry_id=None, disabled_by=None):
+                    self.entity_id = entity_id
+                    self.device_id = device_id
+                    self.config_entry_id = config_entry_id
+                    self.disabled_by = disabled_by
+
+            class _Reg:
+                def async_get(self, eid):
+                    if eid == "weather.home":
+                        return _RegEntry(eid, device_id="dev_home", config_entry_id="cfg_1")
+                    return None
+
+            er_mod.async_get = lambda h: _Reg()
+            er_mod.async_entries_for_device = lambda reg, dev_id: []
+            er_mod.async_entries_for_config_entry = lambda reg, cfg_id: [
+                _RegEntry("sensor.other_city_dew_point", device_id="dev_other", config_entry_id="cfg_1")
+            ]
+            hass_cfg = FakeHass(
+                states={
+                    "weather.home": FakeState("weather.home", "sunny"),
+                    "sensor.other_city_dew_point": FakeState("sensor.other_city_dew_point", "8.0"),
+                }
+            )
+            found_cfg = discover_companion_sensors(hass_cfg, None, "weather.home")
+            self.assertNotIn(CONF_SENSOR_DEW_POINT, found_cfg)
+        finally:
+            er_mod.async_get = orig_get
+            er_mod.async_entries_for_device = orig_for_dev
+            er_mod.async_entries_for_config_entry = orig_for_cfg
+
+    async def test_adversarial_radar_nan_inf_edge_and_sessions(self) -> None:
+        import voluptuous as vol
+
+        CLOCK["now"] = DEFAULT_NOW
+        far_33h = (DEFAULT_NOW + timedelta(hours=33)).isoformat()
+        hass = FakeHass(
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "docked", {"battery": True}),
+                "weather.test": FakeState("weather.test", "sunny", {"temperature": 20.0, "humidity": 50}),
+                "sun.sun": FakeState("sun.sun", "above_horizon", {"elevation": 45.0}),
+                "sensor.radar_33h": FakeState("sensor.radar_33h", far_33h, {"sum": 3.0}),
+                "sensor.radar_zero_attr": FakeState(
+                    "sensor.radar_zero_attr", "0", {"unit_of_measurement": "min", "precipitation": 2.0}
+                ),
+                "sensor.radar_pct_low": FakeState(
+                    "sensor.radar_pct_low", "10", {"unit_of_measurement": "%", "sum": 5.0}
+                ),
+                "sensor.radar_2s": FakeState("sensor.radar_2s", "2", {"unit_of_measurement": "s"}),
+                "sensor.radar_2d": FakeState("sensor.radar_2d", "2", {"unit_of_measurement": "d"}),
+                "sensor.radar_15km": FakeState("sensor.radar_15km", "15", {"unit_of_measurement": "km"}),
+                "sensor.radar_2std": FakeState("sensor.radar_2std", "2", {"unit_of_measurement": "Std"}),
+                "sensor.radar_3h_rate": FakeState(
+                    "sensor.radar_3h_rate",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm/h",
+                        "data": [
+                            {"datetime": (DEFAULT_NOW + timedelta(minutes=15)).isoformat(), "value": 0.5},
+                            {"datetime": (DEFAULT_NOW + timedelta(hours=3, minutes=15)).isoformat(), "value": 0.5},
+                        ],
+                    },
+                ),
+                "sensor.wind_inf": FakeState("sensor.wind_inf", "inf", {"unit_of_measurement": "Bft"}),
+                "sensor.temp_nan": FakeState("sensor.temp_nan", "nan", {"unit_of_measurement": "°C"}),
+                "sensor.score_nan": FakeState("sensor.score_nan", "nan"),
+                "button.m_unavail": FakeState("button.m_unavail", "unavailable"),
+                "button.m_edge": FakeState("button.m_edge", "unknown"),
+            }
+        )
+        c = _make_coord(hass, {CONF_RADAR_RAIN_BUFFER: 60})
+        for ent, expected in (
+            ("sensor.radar_33h", (None, None)),
+            ("sensor.radar_zero_attr", (None, None)),
+            ("sensor.radar_pct_low", (None, None)),
+            ("sensor.radar_2s", (0.1, None)),
+            ("sensor.radar_2d", (None, None)),
+            ("sensor.radar_15km", (None, None)),
+            ("sensor.radar_2std", (120.0, None)),
+        ):
+            c.entry.options[CONF_SENSOR_RAIN_RADAR] = ent
+            self.assertEqual(c._read_rain_radar(DEFAULT_NOW, 60), expected, ent)
+
+        c.entry.options[CONF_SENSOR_RAIN_RADAR] = "sensor.radar_3h_rate"
+        r_min, r_sum = c._read_rain_radar(DEFAULT_NOW, 60)
+        self.assertEqual((r_min, r_sum), (15.0, 0.38))
+
+        self.assertAlmostEqual(c._convert_precip_to_mm(0.5, "in/hr"), 12.7, places=1)
+        self.assertEqual(c._convert_solar_to_wm2(0.8, "kW/m²"), 800.0)
+        self.assertEqual(c._convert_wind_to_kmh(float("inf"), "Bft"), 0.0)
+
+        # NaN/inf sensors & bool battery attribute must not crash or poison state
+        c.entry.options.update(
+            {
+                CONF_SENSOR_WIND: "sensor.wind_inf",
+                CONF_SENSOR_TEMP: "sensor.temp_nan",
+                CONF_SENSOR_MOISTURE_SCORE: "sensor.score_nan",
+            }
+        )
+        data = c._calculate_all()
+        self.assertIsNone(data["battery_level"])
+        self.assertEqual(data["temperature"], 20.0)
+        self.assertEqual(c.internal_moisture_score, 0.0)
+
+        # Edge-cut guards: switch.turn_on without entity_id, unavailable button, invalid JSON, vol.Invalid
+        c.entry.options.pop(CONF_SENSOR_MOISTURE_SCORE, None)
+        c.entry.options[CONF_EDGE_CUT_INTERVAL] = 1
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "switch.turn_on"
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
+
+        hass.services.calls.clear()
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "button.m_unavail"
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
+
+        hass.services.calls.clear()
+        c.edge_cut_next = True
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "landroid_cloud.ots"
+        c.entry.options[CONF_EDGE_CUT_DATA] = "{bad json"
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls, [])
+        self.assertTrue(c.edge_cut_next)
+
+        async def raise_vol(domain, service, data, blocking=False, return_response=False):
+            raise vol.Invalid("bad key")
+
+        hass.services.async_call = raise_vol
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "button.m_edge"
+        c.entry.options.pop(CONF_EDGE_CUT_DATA, None)
+        await c.async_start_mowing()
+        self.assertTrue(c.edge_cut_next)
+
+        # Session tracking: in-process unavailable outage, midnight rollover, ongoing_min, reset while mowing
+        hass.services.async_call = FakeServices().async_call
+        c._session_start_time = DEFAULT_NOW - timedelta(minutes=20)
+        c._session_last_seen = DEFAULT_NOW - timedelta(minutes=20)
+        c._session_restored = False
+        hass.states._states["lawn_mower.test"] = FakeState("lawn_mower.test", "unavailable")
+        CLOCK["now"] = DEFAULT_NOW + timedelta(hours=3)
+        c._handle_mower_state_change(make_event("unavailable", "docked"))
+        self.assertAlmostEqual(c.mowed_minutes_today, 0.0, delta=0.1)
+
+        # Restored session at midnight rollover must clear instead of inventing phantom hours
+        c.last_reset_date = (DEFAULT_NOW - timedelta(days=1)).date().isoformat()
+        c._session_start_time = DEFAULT_NOW - timedelta(minutes=30)
+        c._session_last_seen = DEFAULT_NOW - timedelta(minutes=20)
+        c._session_restored = True
+        hass.states._states["lawn_mower.test"] = FakeState("lawn_mower.test", "unavailable")
+        await c._async_update_data()
+        self.assertIsNone(c._session_start_time)
+
+        # async_reset_daily_budget preserves active mowing session
+        hass.states._states["lawn_mower.test"] = FakeState("lawn_mower.test", "mowing")
+        c._session_start_time = CLOCK["now"] - timedelta(minutes=15)
+        c._session_restored = False
+        await c.async_reset_daily_budget()
+        self.assertEqual(c._session_start_time, CLOCK["now"])
+
+        # Slow drying over 1 s updates does not freeze at rounded value
+        c.entry.options.pop(CONF_SENSOR_MOISTURE_SCORE, None)
+        c.entry.options.pop(CONF_SENSOR_TEMP, None)
+        c.entry.options.pop(CONF_SENSOR_WIND, None)
+        c.entry.options.pop(CONF_SENSOR_RAIN_RADAR, None)
+        c._moisture_initialized = True
+        c.internal_moisture_score = 10.0
+        c._last_moisture_update = CLOCK["now"]
+        for i in range(60):
+            CLOCK["now"] = CLOCK["now"] + timedelta(seconds=1)
+            c._calculate_all()
+        self.assertLess(c.internal_moisture_score, 10.0)
+
+        # Date-only daily forecast matches today; tomorrow-only forecast is not cached under today
+        today_only = CLOCK["now"].date().isoformat()
+        tomorrow_only = (CLOCK["now"].date() + timedelta(days=1)).isoformat()
+        c._cached_t_max = None
+        c._cached_t_min = None
+        c._cached_forecast_date = None
+        c._last_forecast_fetch = None
+        hass.services = FakeServices(
+            forecast_response={
+                "weather.test": {"forecast": [{"datetime": today_only, "temperature": 24.0, "templow": 14.0}]}
+            }
+        )
+        await c._async_fetch_forecast("weather.test")
+        self.assertEqual((c._cached_t_max, c._cached_t_min), (24.0, 14.0))
+
+        c._cached_t_max = None
+        c._cached_forecast_date = None
+        c._last_forecast_fetch = None
+        hass.services = FakeServices(
+            forecast_response={
+                "weather.test": {"forecast": [{"datetime": tomorrow_only, "temperature": 31.0, "templow": 20.0}]}
+            }
+        )
+        await c._async_fetch_forecast("weather.test")
+        self.assertIsNone(c._cached_forecast_date)
+
+        # OptionsFlow rejects switching to a mower owned by another entry & sensors step skips edge_cut_service
+        other = ConfigEntry(
+            entry_id="other_1",
+            title="Other",
+            data={CONF_MOWER_ENTITY: "lawn_mower.luba", CONF_WEATHER_ENTITY: "weather.test"},
+        )
+        cur = ConfigEntry(
+            entry_id="cur_1",
+            title="Current",
+            data={CONF_MOWER_ENTITY: "lawn_mower.test", CONF_WEATHER_ENTITY: "weather.test"},
+        )
+        hass.config_entries.add(other)
+        hass.config_entries.add(cur)
+        of = MowMasterOptionsFlow()
+        of.hass = hass
+        of.config_entry = cur
+        res = await of.async_step_basic(
+            {
+                CONF_MOWER_ENTITY: "lawn_mower.luba",
+                CONF_WEATHER_ENTITY: "weather.test",
+                CONF_LAWN_AREA: 200.0,
+                CONF_MOWER_TYPE: MOWER_TYPE_CHAOS,
+                CONF_LAWN_IRRIGATED: False,
+            }
+        )
+        self.assertEqual(res["errors"].get("base"), "already_configured")
+
+        hass.states._states["button.test_edge_cut"] = FakeState("button.test_edge_cut", "unknown")
+        of_s = MowMasterOptionsFlow()
+        of_s.hass = hass
+        of_s.config_entry = cur
+        await of_s.async_step_sensors()
+        self.assertNotIn(CONF_EDGE_CUT_SERVICE, of_s._get_options())
+
+        # Setup failure unloads coordinator trackers instead of leaking them
+        from custom_components.mowmaster import async_setup_entry as _setup_entry
+        from custom_components.mowmaster.coordinator import MowMasterCoordinator as _Coord
+
+        unloaded = []
+        orig_first = _Coord.async_config_entry_first_refresh
+        orig_unload = _Coord.async_unload
+
+        async def boom(self_c):
+            raise RuntimeError("refresh failed")
+
+        async def track_unload(self_c):
+            unloaded.append(True)
+
+        _Coord.async_config_entry_first_refresh = boom
+        _Coord.async_unload = track_unload
+        try:
+            with self.assertRaises(RuntimeError):
+                await _setup_entry(hass, cur)
+        finally:
+            _Coord.async_config_entry_first_refresh = orig_first
+            _Coord.async_unload = orig_unload
+        self.assertEqual(unloaded, [True])
+
+    async def test_round3_review_regressions(self) -> None:
+        # 1. Slug words ("gartenhaus", "office", "maple", "base_mower") must NOT trigger exclusions
+        for slug, btn, exp_btn in (
+            ("gartenhaus", "button.gartenhaus_kantenschnitt", "button.gartenhaus_kantenschnitt"),
+            ("office", "button.office_edge_cut", "button.office_edge_cut"),
+            ("maple", "button.maple_edge_cut", "button.maple_edge_cut"),
+            ("mow", "button.mow_border_settings", None),
+            ("mow", "button.mow_border_wire_check", None),
+            ("mow", "button.mow_border_mow", "button.mow_border_mow"),
+        ):
+            h = FakeHass(states={f"lawn_mower.{slug}": FakeState(f"lawn_mower.{slug}", "docked"), btn: FakeState(btn, "unknown")})
+            f = discover_companion_sensors(h, f"lawn_mower.{slug}", None)
+            self.assertEqual(f.get(CONF_EDGE_CUT_SERVICE), exp_btn, btn)
+
+        h_base = FakeHass(
+            states={
+                "lawn_mower.base_mower": FakeState("lawn_mower.base_mower", "docked"),
+                "sensor.base_mower_battery": FakeState(
+                    "sensor.base_mower_battery", "88", {"device_class": "battery", "unit_of_measurement": "%"}
+                ),
+                "sensor.base_mower_battery_reserve": FakeState(
+                    "sensor.base_mower_battery_reserve", "20", {"unit_of_measurement": "%"}
+                ),
+            }
+        )
+        self.assertEqual(
+            discover_companion_sensors(h_base, "lawn_mower.base_mower", None).get(CONF_SENSOR_BATTERY),
+            "sensor.base_mower_battery",
+        )
+
+        # Weather exclusions (dew_point, rain, wind, radar)
+        h_wx = FakeHass(
+            states={
+                "weather.wx": FakeState("weather.wx", "sunny"),
+                "sensor.wx_max_dew_point": FakeState("sensor.wx_max_dew_point", "15"),
+                "sensor.wx_tomorrow_dew_point": FakeState("sensor.wx_tomorrow_dew_point", "14"),
+                "sensor.wx_dew_point": FakeState("sensor.wx_dew_point", "10"),
+                "sensor.wx_forecast_precipitation": FakeState("sensor.wx_forecast_precipitation", "5"),
+                "sensor.wx_precipitation_total": FakeState(
+                    "sensor.wx_precipitation_total", "5", {"state_class": "total"}
+                ),
+                "sensor.wx_precipitation": FakeState("sensor.wx_precipitation", "0.2"),
+                "sensor.wx_max_windgeschwindigkeit": FakeState("sensor.wx_max_windgeschwindigkeit", "40"),
+                "sensor.wx_peak_wind_speed": FakeState("sensor.wx_peak_wind_speed", "35"),
+                "sensor.wx_wind_speed": FakeState("sensor.wx_wind_speed", "10"),
+                "sensor.wx_radar_sum": FakeState("sensor.wx_radar_sum", "0.5"),
+                "sensor.wx_next_rain_chance": FakeState("sensor.wx_next_rain_chance", "20"),
+                "sensor.wx_next_rain_update": FakeState("sensor.wx_next_rain_update", "2026-06-15T12:00:00Z"),
+            }
+        )
+        fw = discover_companion_sensors(h_wx, None, "weather.wx")
+        self.assertEqual(fw.get(CONF_SENSOR_DEW_POINT), "sensor.wx_dew_point")
+        self.assertEqual(fw.get(CONF_SENSOR_RAIN), "sensor.wx_precipitation")
+        self.assertEqual(fw.get(CONF_SENSOR_WIND), "sensor.wx_wind_speed")
+        self.assertNotIn(CONF_SENSOR_RAIN_RADAR, fw)
+
+        # 2. DWD rounding accumulation, mixed spacing & buffer edge clipping, unit "m" excluded
+        CLOCK["now"] = DEFAULT_NOW.replace(hour=2, minute=0)
+        hass = FakeHass(
+            states={
+                "lawn_mower.test": FakeState("lawn_mower.test", "docked", {"battery_level": 100}),
+                "weather.test": FakeState("weather.test", "sunny", {"temperature": 20.0, "humidity": 150.0, "wind_speed": -10.0}),
+                "sensor.ext_score": FakeState("sensor.ext_score", "150.0"),
+                "sensor.radar_0196": FakeState(
+                    "sensor.radar_0196",
+                    "0",
+                    {"unit_of_measurement": "mm", "data": [{"datetime": (CLOCK["now"] + timedelta(minutes=10)).isoformat(), "value": 0.196}]},
+                ),
+                "sensor.radar_30x": FakeState(
+                    "sensor.radar_30x",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm",
+                        "data": [{"datetime": (CLOCK["now"] + timedelta(minutes=i)).isoformat(), "value": 0.006} for i in range(1, 31)],
+                    },
+                ),
+                "sensor.radar_60x": FakeState(
+                    "sensor.radar_60x",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm",
+                        "data": [{"datetime": (CLOCK["now"] + timedelta(minutes=i)).isoformat(), "value": 0.004} for i in range(0, 60)],
+                    },
+                ),
+                "sensor.radar_mixed": FakeState(
+                    "sensor.radar_mixed",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm/h",
+                        "data": [
+                            {"datetime": (CLOCK["now"] + timedelta(minutes=50)).isoformat(), "value": 0.0},
+                            {"datetime": (CLOCK["now"] + timedelta(minutes=55)).isoformat(), "value": 1.0},
+                            {"datetime": (CLOCK["now"] + timedelta(minutes=115)).isoformat(), "value": 1.0},
+                        ],
+                    },
+                ),
+                "sensor.radar_hourly": FakeState(
+                    "sensor.radar_hourly",
+                    "0",
+                    {
+                        "unit_of_measurement": "mm/h",
+                        "data": [
+                            {"datetime": CLOCK["now"].isoformat(), "value": 0.0},
+                            {"datetime": (CLOCK["now"] + timedelta(minutes=60)).isoformat(), "value": 0.3},
+                            {"datetime": (CLOCK["now"] + timedelta(minutes=120)).isoformat(), "value": 0.0},
+                        ],
+                    },
+                ),
+                "sensor.radar_meters": FakeState("sensor.radar_meters", "30", {"unit_of_measurement": "m"}),
+                "button.m_case": FakeState("button.m_case", "unknown"),
+                "switch.m_unknown": FakeState("switch.m_unknown", "unknown"),
+            }
+        )
+        hass.config.latitude = float("nan")
+        c = _make_coord(hass, {CONF_RADAR_RAIN_BUFFER: 60, CONF_SENSOR_MOISTURE_SCORE: "sensor.ext_score"})
+        for ent, exp_min, exp_sum in (
+            ("sensor.radar_0196", None, 0.2),
+            ("sensor.radar_30x", None, 0.18),
+            ("sensor.radar_60x", 0.1, 0.24),
+            ("sensor.radar_mixed", None, 0.08),
+            ("sensor.radar_hourly", None, 0.0),
+            ("sensor.radar_meters", None, None),
+        ):
+            c.entry.options[CONF_SENSOR_RAIN_RADAR] = ent
+            self.assertEqual(c._read_rain_radar(CLOCK["now"], 60), (exp_min, exp_sum), ent)
+
+        # Missing sun.sun at 02:00 gives negative elevation & below horizon
+        sr, ss, elev, above = c._get_sun_times(CLOCK["now"])
+        self.assertIsNotNone(sr)
+        self.assertIsNotNone(ss)
+        self.assertFalse(above)
+        self.assertLess(elev, 0.0)
+
+        # Clamped latitude, humidity, wind, and external moisture score
+        d = c._calculate_all()
+        self.assertEqual(d["latitude"], 50.0)
+        self.assertEqual(d["humidity"], 100.0)
+        self.assertEqual(d["moisture_status"].moisture_score, 100.0)
+
+        # Edge-cut: mixed-case button, unknown switch, deleted JSON entity_id, null entity_id
+        c.entry.options[CONF_EDGE_CUT_INTERVAL] = 1
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "Button.M_Case"
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1], ("button", "press", {"entity_id": "button.m_case"}))
+
+        c._pending_edge_cut_run = None
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "switch.m_unknown"
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1], ("switch", "turn_on", {"entity_id": "switch.m_unknown"}))
+
+        c._pending_edge_cut_run = None
+        c.entry.options[CONF_EDGE_CUT_SERVICE] = "switch.turn_on"
+        c.entry.options[CONF_EDGE_CUT_DATA] = '{"entity_id": "switch.deleted"}'
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
+
+        c._pending_edge_cut_run = None
+        c.entry.options[CONF_EDGE_CUT_DATA] = '{"entity_id": null}'
+        await c.async_start_mowing()
+        self.assertEqual(hass.services.calls[-1][:2], ("lawn_mower", "start_mowing"))
+
+        # Duplicate mower rejected in ConfigFlow after switching in OptionsFlow
+        existing = ConfigEntry(
+            entry_id="ex1",
+            title="Existing",
+            data={CONF_MOWER_ENTITY: "lawn_mower.a", CONF_WEATHER_ENTITY: "weather.test"},
+            options={CONF_MOWER_ENTITY: "lawn_mower.b"},
+        )
+        hass.config_entries.add(existing)
+        cf = MowMasterConfigFlow()
+        cf.hass = hass
+        res = await cf.async_step_user(
+            {
+                CONF_MOWER_ENTITY: "lawn_mower.b",
+                CONF_WEATHER_ENTITY: "weather.test",
+                CONF_LAWN_AREA: 200.0,
+                CONF_MOWER_TYPE: MOWER_TYPE_CHAOS,
+                CONF_LAWN_IRRIGATED: False,
+            }
+        )
+        self.assertEqual(res, {"type": "abort", "reason": "already_configured"})
+
+        # ConfigFlow.async_step_pro_mower strips/clears auto-discovered edge_cut_service
+        cf2 = MowMasterConfigFlow()
+        cf2.hass = hass
+        cf2._basic_data = {CONF_MOWER_ENTITY: "lawn_mower.c", CONF_MOWER_TYPE: MOWER_TYPE_CHAOS}
+        cf2._pro_options = {CONF_EDGE_CUT_SERVICE: "button.c_edge"}
+        created = await cf2.async_step_pro_mower({CONF_EDGE_CUT_SERVICE: ""})
+        self.assertNotIn(CONF_EDGE_CUT_SERVICE, created["options"])
+        self.assertIn(CONF_EDGE_CUT_SERVICE, created["options"][CONF_CLEARED_SENSORS])

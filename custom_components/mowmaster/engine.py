@@ -34,10 +34,12 @@ RAIN_CONDITIONS = (
     "snow",
     "hail",
     "thunder",
+    "lightning",
     "blitz",
     "gewitter",
 )
 FOG_CONDITION = "fog"
+FOG_CONDITIONS = ("fog", "nebel")
 RADAR_RAIN_THRESHOLD_MM = 0.2
 
 
@@ -49,7 +51,8 @@ def is_rain_condition(weather_condition: str | None) -> bool:
 
 def is_fog_condition(weather_condition: str | None) -> bool:
     """Return True if weather condition string indicates fog."""
-    return FOG_CONDITION in (weather_condition or "").lower()
+    cond = (weather_condition or "").lower()
+    return any(keyword in cond for keyword in FOG_CONDITIONS)
 
 
 @dataclass
@@ -99,9 +102,15 @@ def calculate_photoperiod(latitude: float, day_of_year: int) -> tuple[float, flo
     declination = 23.45 * math.sin(math.radians((360.0 / 365.0) * (day_of_year - 81)))
     dec_rad = math.radians(declination)
 
-    # Seasonal trend: positive when approaching peak summer, negative when approaching winter
+    # Seasonal trend: positive when approaching peak summer, negative when approaching winter.
+    # Attenuate smoothly to 0 at the equator where daylight stays ~12 h year-round.
     hemisphere_sign = 1.0 if latitude >= 0 else -1.0
-    seasonal_trend = math.cos(math.radians((360.0 / 365.0) * (day_of_year - 81))) * hemisphere_sign
+    lat_weight = min(1.0, abs(float(latitude)) / 23.5)
+    seasonal_trend = (
+        math.cos(math.radians((360.0 / 365.0) * (day_of_year - 81)))
+        * hemisphere_sign
+        * lat_weight
+    )
 
     val = -math.tan(lat_rad) * math.tan(dec_rad)
     if val >= 1.0:
@@ -151,12 +160,21 @@ def calculate_dew_point(temperature_c: float, humidity_percent: float) -> float:
     T_dew = (237.7 * α) / (17.27 - α)
     """
     temp = float(temperature_c)
-    rh = max(1.0, min(100.0, float(humidity_percent)))
+    rh_raw = float(humidity_percent)
+    if not math.isfinite(temp) or not math.isfinite(rh_raw):
+        return 0.0
+    rh = max(1.0, min(100.0, rh_raw))
 
     a = 17.27
     b = 237.7
-    alpha = ((a * temp) / (b + temp)) + math.log(rh / 100.0)
-    dew_point = (b * alpha) / (a - alpha)
+    denom = b + temp
+    if abs(denom) < 1e-6:
+        return round(temp, 2)
+    alpha = ((a * temp) / denom) + math.log(rh / 100.0)
+    dew_denom = a - alpha
+    if abs(dew_denom) < 1e-6:
+        return round(temp, 2)
+    dew_point = (b * alpha) / dew_denom
     return round(dew_point, 2)
 
 
@@ -375,7 +393,11 @@ def calculate_daily_target_minutes(
     In late autumn / winter (target < 15 min), grass growth is negligible,
     resulting in 0 minutes mowing time.
     """
-    area = max(10.0, float(lawn_area_m2))
+    raw_area = float(lawn_area_m2)
+    raw_growth = float(growth_index)
+    if not math.isfinite(raw_area) or not math.isfinite(raw_growth):
+        return 0
+    area = max(10.0, raw_area)
 
     if custom_capacity_m2h and custom_capacity_m2h > 5.0:
         capacity = float(custom_capacity_m2h)
@@ -443,8 +465,16 @@ def is_time_in_range(now_time: time, start_str: str, end_str: str) -> bool:
     try:
         parts_s = start_str.split(":")
         parts_e = end_str.split(":")
-        start = time(int(parts_s[0]), int(parts_s[1]))
-        end = time(int(parts_e[0]), int(parts_e[1]))
+        start = time(
+            int(parts_s[0]),
+            int(parts_s[1]),
+            int(parts_s[2]) if len(parts_s) > 2 else 0,
+        )
+        end = time(
+            int(parts_e[0]),
+            int(parts_e[1]),
+            int(parts_e[2]) if len(parts_e) > 2 else 0,
+        )
     except Exception:
         return False
 
@@ -488,6 +518,24 @@ def evaluate_slot(
 ) -> SlotEvaluation:
     """Comprehensive evaluation matching physical lawn requirements and user criteria."""
     blocking_reasons: list[str] = []
+
+    # Sanitize non-finite numeric inputs so NaN/inf never silently bypass guards
+    if not math.isfinite(rain_rate_mmh):
+        rain_rate_mmh = 0.0
+    if rain_radar_minutes is not None and not math.isfinite(rain_radar_minutes):
+        rain_radar_minutes = None
+    if rain_radar_sum is not None and not math.isfinite(rain_radar_sum):
+        rain_radar_sum = None
+    if battery_level is not None and not math.isfinite(battery_level):
+        battery_level = None
+    if not math.isfinite(moisture_score):
+        moisture_score = 0.0
+    if not math.isfinite(current_temp):
+        current_temp = 10.0
+    if not math.isfinite(dew_point):
+        dew_point = current_temp
+    if not math.isfinite(growth_index):
+        growth_index = 0.0
 
     # 1. Rain & Weather Condition Check
     rain_blocked = False

@@ -45,7 +45,7 @@
           "sensor_dew_point": "Automatisch erkannt (sofern vorhanden) oder eigener Taupunktsensor.",
           "sensor_moisture_score": "Leer lassen für die interne MowMaster-Berechnung (empfohlen) oder externen Helfer wählen.",
           "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
-          "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
+          "sensor_rain": "Automatisch erkannt oder lokaler Niederschlagsraten- bzw. binärer Regensensor (keine aufsummierte Tagessumme).",
           "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
           "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz Sonne minus Schatten (°F-Differenz wird automatisch umgerechnet) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
           "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Beleuchtungsstärke in lx (wird automatisch in W/m² umgerechnet, nur 1 Sonnenquelle wählen).",
@@ -117,6 +117,7 @@
   },
   "options": {
     "error": {
+      "already_configured": "Dieser Mähroboter ist bereits in MowMaster konfiguriert.",
       "multiple_solar_sensors": "Bitte wähle nur genau eine Sonnenquelle aus (entweder Differenztemperatur, Strahlung W/m² oder Binär-Sensor)."
     },
     "step": {
@@ -172,7 +173,7 @@
           "sensor_dew_point": "Automatisch erkannt (sofern vorhanden) oder eigener Taupunktsensor.",
           "sensor_moisture_score": "Leer lassen für die interne MowMaster-Berechnung (empfohlen) oder externen Helfer wählen.",
           "sensor_mower_rain": "Automatisch erkannt (sofern vorhanden) oder eigener Hardware-Regensensor des Mähers.",
-          "sensor_rain": "Automatisch erkannt oder lokaler Regenmesser für Niederschlagserfassung.",
+          "sensor_rain": "Automatisch erkannt oder lokaler Niederschlagsraten- bzw. binärer Regensensor (keine aufsummierte Tagessumme).",
           "sensor_rain_radar": "Automatisch erkannt oder Regenradar-Vorhersagesensor.",
           "sensor_solar_diff": "Genauigkeit: Sehr hoch. Temperaturdifferenz Sonne minus Schatten (°F-Differenz wird automatisch umgerechnet) für stufenlose Sonnenstärke & Nachtausstrahlung (nur 1 Sonnenquelle wählen).",
           "sensor_solar": "Genauigkeit: Hoch. Globalstrahlung in W/m² oder Beleuchtungsstärke in lx (wird automatisch in W/m² umgerechnet, nur 1 Sonnenquelle wählen).",

@@ -397,6 +397,13 @@ class MowMasterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             mower_entity = user_input[CONF_MOWER_ENTITY]
+            if hasattr(self.hass.config_entries, "async_entries"):
+                for other in self.hass.config_entries.async_entries(DOMAIN):
+                    other_mower = other.options.get(
+                        CONF_MOWER_ENTITY, other.data.get(CONF_MOWER_ENTITY)
+                    )
+                    if other_mower == mower_entity:
+                        return self.async_abort(reason="already_configured")
             await self.async_set_unique_id(f"mowmaster_{mower_entity}")
             self._abort_if_unique_id_configured()
 
@@ -488,7 +495,24 @@ class MowMasterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.ConfigFlowResult:
         """Step 4: Mower management and edge cutting during initial flow."""
         if user_input is not None:
+            had_edge_service = CONF_EDGE_CUT_SERVICE in self._pro_options
+            cleared = list(self._pro_options.get(CONF_CLEARED_SENSORS, []))
             self._pro_options.update(user_input)
+            for opt_key in (CONF_EDGE_CUT_SERVICE, CONF_EDGE_CUT_DATA):
+                val = user_input.get(opt_key)
+                if val and str(val).strip():
+                    self._pro_options[opt_key] = str(val).strip()
+                    if opt_key in cleared:
+                        cleared.remove(opt_key)
+                else:
+                    if (
+                        opt_key == CONF_EDGE_CUT_SERVICE
+                        and had_edge_service
+                        and opt_key not in cleared
+                    ):
+                        cleared.append(opt_key)
+                    self._pro_options.pop(opt_key, None)
+            self._pro_options[CONF_CLEARED_SENSORS] = cleared
             mower_entity = self._basic_data[CONF_MOWER_ENTITY]
             state = self.hass.states.get(mower_entity)
             name = state.name if state else mower_entity
@@ -543,6 +567,7 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Configure basic lawn area, mower type, irrigation, and entities."""
+        errors: dict[str, str] = {}
         opts = self._get_options()
         if user_input is not None:
             old_merged = self._merged_current()
@@ -550,6 +575,25 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
             old_weather = old_merged.get(CONF_WEATHER_ENTITY)
             new_mower = user_input.get(CONF_MOWER_ENTITY)
             new_weather = user_input.get(CONF_WEATHER_ENTITY)
+
+            # Prevent switching to a mower already owned by another MowMaster entry
+            if new_mower and new_mower != old_mower and hasattr(self.hass.config_entries, "async_entries"):
+                for other in self.hass.config_entries.async_entries(DOMAIN):
+                    if other.entry_id == self.config_entry.entry_id:
+                        continue
+                    other_mower = other.options.get(
+                        CONF_MOWER_ENTITY, other.data.get(CONF_MOWER_ENTITY)
+                    )
+                    if other_mower == new_mower:
+                        errors["base"] = "already_configured"
+                        return self.async_show_form(
+                            step_id="basic",
+                            data_schema=build_basic_schema(
+                                {**self._merged_current(), **user_input}, include_pro_toggle=False
+                            ),
+                            errors=errors,
+                        )
+
             old_type = old_merged.get(CONF_MOWER_TYPE, DEFAULT_MOWER_TYPE)
             new_type = user_input.get(CONF_MOWER_TYPE, old_type)
 
@@ -569,7 +613,7 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
                 if current_cap is not None and float(current_cap) == float(old_default):
                     opts[CONF_MOWER_CAPACITY] = new_default
 
-            # Clear stale auto-discovered sensors when mower or weather entity changes
+            # Clear stale auto-discovered sensors and cleared flags when mower or weather changes
             if new_mower != old_mower or new_weather != old_weather:
                 old_discovered = discover_companion_sensors(
                     self.hass,
@@ -582,6 +626,19 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
                         opts.pop(key, None)
                     if key in cleared:
                         cleared.remove(key)
+                if new_mower != old_mower:
+                    for key in (CONF_SENSOR_MOWER_RAIN, CONF_SENSOR_BATTERY, CONF_EDGE_CUT_SERVICE):
+                        if key in cleared:
+                            cleared.remove(key)
+                if new_weather != old_weather:
+                    for key in (
+                        CONF_SENSOR_DEW_POINT,
+                        CONF_SENSOR_RAIN_RADAR,
+                        CONF_SENSOR_RAIN,
+                        CONF_SENSOR_WIND,
+                    ):
+                        if key in cleared:
+                            cleared.remove(key)
                 opts[CONF_CLEARED_SENSORS] = cleared
 
             opts.update(user_input)
@@ -590,6 +647,7 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="basic",
             data_schema=build_basic_schema(self._merged_current(), include_pro_toggle=False),
+            errors=errors,
         )
 
     async def async_step_sensors(
@@ -608,7 +666,7 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
         )
         cleared = list(opts.get(CONF_CLEARED_SENSORS, []))
         for k, v in discovered.items():
-            if k not in opts and k not in cleared:
+            if k in ALL_SENSOR_KEYS and k not in opts and k not in cleared:
                 opts[k] = v
 
         form_defaults = dict(opts)

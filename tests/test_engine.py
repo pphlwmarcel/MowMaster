@@ -266,3 +266,45 @@ class TestEngine(unittest.TestCase):
         self.assertTrue(wet_surface_dry_dew.dew_blocked)
         self.assertTrue(wet_surface_dry_dew.surface_wet)
         self.assertFalse(wet_surface_dry_dew.dew_spread_low)
+
+    def test_equator_seasonality_constant_and_tropics_smooth(self) -> None:
+        from custom_components.mowmaster.engine import calculate_seasonal_growth_factor
+
+        # Equator keeps constant daylight (~12 h) and constant season_factor year-round
+        eq_mar, eq_dl_mar = calculate_seasonal_growth_factor(0.0, 81)
+        eq_jun, _ = calculate_seasonal_growth_factor(0.0, 172)
+        eq_sep, eq_dl_sep = calculate_seasonal_growth_factor(0.0, 264)
+        self.assertEqual(eq_dl_mar, 12.0)
+        self.assertEqual(eq_dl_sep, 12.0)
+        self.assertEqual(eq_mar, eq_jun)
+        self.assertEqual(eq_jun, eq_sep)
+
+        # Mid-latitudes (outside ±23.5°) retain full seasonal amplitude
+        mid_mar, _ = calculate_seasonal_growth_factor(50.0, 81)
+        mid_sep, _ = calculate_seasonal_growth_factor(50.0, 264)
+        self.assertGreater(mid_mar, mid_sep)
+
+    def test_lightning_nebel_nan_inf_and_seconds(self) -> None:
+        self.assertTrue(is_rain_condition("lightning"))
+        self.assertTrue(is_fog_condition("nebel"))
+        self.assertIsInstance(calculate_dew_point(-237.7, 50.0), float)
+        self.assertEqual(calculate_daily_target_minutes(250.0, "chaos", float("nan")), 0)
+        self.assertFalse(is_time_in_range(time(22, 0, 15), "22:00:30", "08:00:00"))
+        self.assertTrue(is_time_in_range(time(22, 0, 30), "22:00:30", "08:00:00"))
+        res = evaluate_slot(
+            now=datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc),
+            current_temp=float("nan"),
+            dew_point=float("nan"),
+            weather_condition="sunny",
+            moisture_score=float("nan"),
+            rain_rate_mmh=float("inf"),
+            battery_level=float("nan"),
+            sun_above_horizon=True,
+            growth_index=float("nan"),
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertFalse(res.permitted)
+        self.assertTrue(res.growth_dormant_blocked)
+        self.assertFalse(res.battery_blocked)
+

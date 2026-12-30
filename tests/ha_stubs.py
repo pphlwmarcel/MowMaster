@@ -76,6 +76,9 @@ class FakeConfigEntries:
             if getattr(e, "domain", None) == domain and getattr(e, "runtime_data", None) is not None
         ]
 
+    def async_entries(self, domain: str) -> list:
+        return [e for e in self._entries.values() if getattr(e, "domain", None) == domain]
+
     def async_update_entry(self, entry, options=None) -> None:
         if options is not None:
             entry.options = dict(options)
@@ -167,7 +170,10 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
                 return c + 273.15
             raise ValueError(f"Unknown to_unit: {to_unit}")
 
-    class ServiceValidationError(Exception):
+    class HomeAssistantError(Exception):
+        pass
+
+    class ServiceValidationError(HomeAssistantError):
         pass
 
     class DataUpdateCoordinator:
@@ -192,6 +198,9 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
 
         async def async_refresh(self):
             self.data = self._calculate_all()
+
+        async def async_config_entry_first_refresh(self):
+            await self.async_refresh()
 
     class Store:
         def __init__(self, hass, version, key):
@@ -243,6 +252,9 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
         def async_create_entry(self, title="", data=None, options=None):
             return {"type": "create_entry", "title": title, "data": data, "options": options}
 
+        def async_abort(self, reason=""):
+            return {"type": "abort", "reason": reason}
+
     class OptionsFlow:
         config_entry = None
 
@@ -273,8 +285,13 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
             self.default = default
             self.description = description
 
+    class _VolInvalid(Exception):
+        pass
+
     mod(
         "voluptuous",
+        Invalid=_VolInvalid,
+        MultipleInvalid=_VolInvalid,
         Schema=_VolSchema,
         Optional=_VolKey,
         Required=_VolKey,
@@ -308,7 +325,11 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
         callback=lambda fn: fn,
     )
     mod("homeassistant.config_entries", ConfigEntry=ConfigEntry, ConfigFlow=ConfigFlow, OptionsFlow=OptionsFlow)
-    mod("homeassistant.exceptions", ServiceValidationError=ServiceValidationError)
+    mod(
+        "homeassistant.exceptions",
+        HomeAssistantError=HomeAssistantError,
+        ServiceValidationError=ServiceValidationError,
+    )
 
     helpers = mod("homeassistant.helpers")
     helpers.__path__ = []

@@ -45,7 +45,7 @@
           "sensor_dew_point": "Auto-discovered (if available) or custom dew point sensor.",
           "sensor_moisture_score": "Leave empty for internal MowMaster calculation (recommended) or select external helper.",
           "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
-          "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
+          "sensor_rain": "Auto-discovered or local rain rate / binary rain sensor (not a cumulative daily total).",
           "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
           "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
           "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",
@@ -117,6 +117,7 @@
   },
   "options": {
     "error": {
+      "already_configured": "This lawn mower is already configured in MowMaster.",
       "multiple_solar_sensors": "Please select only one solar source (differential temperature, radiation W/m², or binary sensor)."
     },
     "step": {
@@ -172,7 +173,7 @@
           "sensor_dew_point": "Auto-discovered (if available) or custom dew point sensor.",
           "sensor_moisture_score": "Leave empty for internal MowMaster calculation (recommended) or select external helper.",
           "sensor_mower_rain": "Auto-discovered (if available) or custom hardware rain sensor on the mower.",
-          "sensor_rain": "Auto-discovered or local rain gauge for precipitation tracking.",
+          "sensor_rain": "Auto-discovered or local rain rate / binary rain sensor (not a cumulative daily total).",
           "sensor_rain_radar": "Auto-discovered or next rain arrival forecast sensor.",
           "sensor_solar_diff": "Accuracy: Very High. Sun vs. shade differential temperature (°F delta auto-converted) for continuous solar intensity & night cooling (select only 1 solar source).",
           "sensor_solar": "Accuracy: High. Solar irradiance in W/m² or illuminance in lx (automatically converted to W/m², select only 1 solar source).",

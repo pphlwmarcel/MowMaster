@@ -32,7 +32,7 @@ body:
     id: mowmaster_version
     attributes:
       label: MowMaster Version
-      placeholder: e.g. 0.2.14
+      placeholder: e.g. 0.2.15
     validations:
       required: true
 

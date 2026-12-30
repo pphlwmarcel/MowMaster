@@ -1,7 +1,7 @@
 # MowMaster 🌿🤖
 
 [![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
-[![Version](https://img.shields.io/badge/version-0.2.14-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
+[![Version](https://img.shields.io/badge/version-0.2.15-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** | [Deutsch](README.de.md)
@@ -114,7 +114,7 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 ### Switches (`switch`)
 | Entity | Description |
 | :--- | :--- |
-| `switch.<name>_auto_mow` | **Autonomous mowing control (default: `off`):** While `off`, MowMaster only provides sensors and recommendations. When turned `on`, it automatically dispatches the mower once permitted with `≥ 15 min` remaining budget and recalls it on rain, heat, wildlife protection, quiet hours, `max_run_time`, or once the daily budget is reached. |
+| `switch.<name>_auto_mow` | **Autonomous mowing control (default: `off`):** While `off`, MowMaster only provides sensors and recommendations. When turned `on`, it automatically dispatches the mower once permitted with `≥ 15 min` remaining budget and recalls it on rain, heat, wildlife protection, quiet hours, `max_run_time`, or once the daily budget is reached. Manually paused mowers (`paused`) are not recalled automatically. |
 | `switch.<name>_edge_cut_next` | Queues an edge cut for the next start command (resets automatically after starting). |
 
 ### Buttons (`button`)
