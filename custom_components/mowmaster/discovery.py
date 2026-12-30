@@ -31,7 +31,31 @@ def _is_finite_number(val: object) -> bool:
 
 
 _TOKEN_SPLIT_RE = re.compile(r"[^a-z0-9äöüß]+")
-_NON_RADAR_UNITS = frozenset({"km", "m", "mi", "°", "deg", "km/h", "m/s", "mph", "kn", "bft"})
+_NON_RADAR_UNITS = frozenset(
+    {
+        "km",
+        "m",
+        "mi",
+        "ft",
+        "yd",
+        "nm",
+        "°",
+        "°c",
+        "°f",
+        "k",
+        "deg",
+        "hpa",
+        "mb",
+        "km/h",
+        "m/s",
+        "mph",
+        "kn",
+        "kts",
+        "bft",
+        "mm/d",
+        "in/d",
+    }
+)
 _RADAR_EXCLUDED_TOKENS = frozenset(
     {
         "wahrscheinlichkeit",
@@ -190,12 +214,26 @@ def discover_companion_sensors(
                         "override",
                         "threshold",
                         "sensitivity",
+                        "fault",
+                        "error",
+                        "problem",
+                        "offline",
+                        "warning",
+                        "warnung",
+                        "störung",
+                        "stoerung",
+                        "defekt",
                     }
                 )
+                is_non_rain_moisture = bool(tokens & {"soil", "boden", "leak", "leck"})
                 if not is_non_sensor_flag:
-                    if dc == "moisture":
+                    if dc == "moisture" and not is_non_rain_moisture:
                         discovered[CONF_SENSOR_MOWER_RAIN] = cid
-                    elif mower_rain_fallback is None and _RAIN_WORD_RE.search(suffix):
+                    elif (
+                        mower_rain_fallback is None
+                        and not is_non_rain_moisture
+                        and _RAIN_WORD_RE.search(suffix)
+                    ):
                         mower_rain_fallback = cid
             elif cid_low.startswith("sensor.") and not has_native_battery:
                 is_aux_battery = bool(
@@ -253,6 +291,11 @@ def discover_companion_sensors(
                             "reserve",
                             "target",
                             "limit",
+                            "min",
+                            "max",
+                            "minimum",
+                            "grenze",
+                            "schwelle",
                         }
                     )
                     and not is_aux_battery
@@ -298,6 +341,15 @@ def discover_companion_sensors(
                         "test",
                         "update",
                         "wire",
+                        "mapping",
+                        "loeschen",
+                        "löschen",
+                        "entfernen",
+                        "stopp",
+                        "kalibrieren",
+                        "karte",
+                        "speichern",
+                        "bearbeiten",
                     }
                 )
                 if not is_non_start_button:
@@ -330,6 +382,7 @@ def discover_companion_sensors(
         reg_weather_eids: list[str] = []
         dev_entries: list = []
         cfg_entries: list = []
+        dev_weather_eids: list[str] = []
         if ent_reg:
             w_entry = ent_reg.async_get(weather_entity)
             if w_entry:
@@ -337,9 +390,10 @@ def discover_companion_sensors(
                 weather_config_id = w_entry.config_entry_id
             if weather_device_id:
                 dev_entries = er.async_entries_for_device(ent_reg, weather_device_id)
-                reg_weather_eids.extend(
+                dev_weather_eids = [
                     e.entity_id for e in dev_entries if e.entity_id.lower().startswith("weather.")
-                )
+                ]
+                reg_weather_eids.extend(dev_weather_eids)
             if weather_config_id:
                 cfg_entries = er.async_entries_for_config_entry(ent_reg, weather_config_id)
                 reg_weather_eids.extend(
@@ -350,8 +404,7 @@ def discover_companion_sensors(
             all_states, "weather", weather_slug, reg_weather_eids
         )
         shared_weather_device = len(
-            {e.lower() for e in reg_weather_eids if e.lower().startswith("weather.")}
-            | {weather_entity.lower()}
+            {e.lower() for e in dev_weather_eids} | {weather_entity.lower()}
         ) > 1
 
         w_candidates: list[str] = []
@@ -438,6 +491,7 @@ def discover_companion_sensors(
                 CONF_SENSOR_RAIN not in discovered
                 and any(cid_low.endswith(s) for s in ("_niederschlag", "_precipitation", "_rain_rate"))
                 and state_class not in ("total_increasing", "total")
+                and unit_low not in ("mm/d", "in/d", "mm/day", "in/day", "l/m²/d", "l/m2/d")
                 and not (
                     tokens
                     & {

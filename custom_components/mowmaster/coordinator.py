@@ -103,7 +103,7 @@ from .engine import (
 
 _LOGGER = logging.getLogger(__name__)
 
-MOWING_STATES = {"mowing", "cutting", "mow", "edgecut", "border_cut", "zoning"}
+MOWING_STATES = {"mowing", "cutting", "mow", "edgecut", "edge_cut", "edgecutting", "border_cut", "zoning"}
 DOCKED_STATES = {"docked", "charging", "idle", "standby"}
 UNAVAILABLE_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, ""}
 
@@ -146,9 +146,11 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._session_last_seen: datetime | None = None
         self._session_restored: bool = False
         self._last_mower_state: str | None = None
-        self._last_auto_cmd_time: datetime | None = None
+        self._last_start_cmd_time: datetime | None = None
+        self._last_dock_cmd_time: datetime | None = None
         self._pending_edge_cut_run: int | None = None
         self._pending_edge_cut_at: datetime | None = None
+        self._store_loaded: bool = False
         self._warned_cumulative_rain_sensors: set[str] = set()
         self._bg_tasks: set[asyncio.Task[Any]] = set()
         self._unsub_trackers: list[CALLBACK_TYPE] = []
@@ -186,31 +188,42 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             self.last_fertilized_date = stored.get("last_fertilized_date")
-            self.mowed_minutes_today = float(stored.get("mowed_minutes_today", 0.0))
+            parsed_mowed = self._parse_finite_float(stored.get("mowed_minutes_today", 0.0))
+            self.mowed_minutes_today = max(0.0, parsed_mowed) if parsed_mowed is not None else 0.0
             self.last_reset_date = stored.get("last_reset_date", today_str)
-            self.total_runs_count = int(stored.get("total_runs_count", 0))
+            parsed_runs = self._parse_finite_float(stored.get("total_runs_count", 0))
+            self.total_runs_count = max(0, int(parsed_runs)) if parsed_runs is not None else 0
             self.edge_cut_next = bool(stored.get("edge_cut_next", False))
             self.auto_mow_enabled = bool(stored.get("auto_mow_enabled", False))
-            if "internal_moisture_score" in stored:
-                self.internal_moisture_score = float(stored["internal_moisture_score"])
             self._moisture_initialized = bool(stored.get("moisture_initialized", False))
+            if "internal_moisture_score" in stored:
+                parsed_moist = self._parse_finite_float(stored["internal_moisture_score"])
+                if parsed_moist is not None:
+                    self.internal_moisture_score = max(0.0, min(100.0, parsed_moist))
+                else:
+                    self.internal_moisture_score = 0.0
+                    self._moisture_initialized = False
 
             raw_lmu = stored.get("last_moisture_update")
             if isinstance(raw_lmu, str):
                 parsed_lmu = self._ensure_aware(dt_util.parse_datetime(raw_lmu), now)
-                if parsed_lmu and parsed_lmu <= now:
+                if parsed_lmu and self._elapsed_seconds(parsed_lmu, now) >= 0:
                     self._last_moisture_update = parsed_lmu
 
-            if stored.get("observed_t_max") is not None:
-                self._observed_t_max = float(stored["observed_t_max"])
-            if stored.get("observed_t_min") is not None:
-                self._observed_t_min = float(stored["observed_t_min"])
+            parsed_obs_max = self._parse_finite_float(stored.get("observed_t_max"))
+            if parsed_obs_max is not None:
+                self._observed_t_max = parsed_obs_max
+            parsed_obs_min = self._parse_finite_float(stored.get("observed_t_min"))
+            if parsed_obs_min is not None:
+                self._observed_t_min = parsed_obs_min
 
             if stored.get("cached_forecast_date") == today_str:
-                if stored.get("cached_t_max") is not None:
-                    self._cached_t_max = float(stored["cached_t_max"])
-                if stored.get("cached_t_min") is not None:
-                    self._cached_t_min = float(stored["cached_t_min"])
+                parsed_c_max = self._parse_finite_float(stored.get("cached_t_max"))
+                parsed_c_min = self._parse_finite_float(stored.get("cached_t_min"))
+                if parsed_c_max is not None:
+                    self._cached_t_max = parsed_c_max
+                if parsed_c_min is not None:
+                    self._cached_t_min = parsed_c_min
                 self._cached_forecast_date = today_str
 
             raw_sess = stored.get("session_start_time")
@@ -219,7 +232,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if (
                     parsed_sess
                     and dt_util.as_local(parsed_sess).date().isoformat() == today_str
-                    and parsed_sess <= now
+                    and self._elapsed_seconds(parsed_sess, now) >= 0
                 ):
                     self._session_start_time = parsed_sess
                     self._session_restored = True
@@ -229,9 +242,11 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         if (
                             parsed_seen
                             and dt_util.as_local(parsed_seen).date().isoformat() == today_str
-                            and parsed_sess <= parsed_seen <= now
+                            and self._elapsed_seconds(parsed_sess, parsed_seen) >= 0
+                            and self._elapsed_seconds(parsed_seen, now) >= 0
                         ):
                             self._session_last_seen = parsed_seen
+        self._store_loaded = True
 
         if self.last_reset_date != today_str:
             self.mowed_minutes_today = 0.0
@@ -311,7 +326,8 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
         self._bg_tasks.clear()
-        await self._async_save()
+        if self._store_loaded:
+            await self._async_save()
 
     async def _async_save(self) -> None:
         """Save state to storage."""
@@ -412,12 +428,17 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return round(converted, 2) if round_result else converted
 
     @staticmethod
+    def _elapsed_seconds(start: datetime, end: datetime) -> float:
+        """Compute real elapsed seconds via UTC so DST transitions never skew durations."""
+        return (dt_util.as_utc(end) - dt_util.as_utc(start)).total_seconds()
+
+    @staticmethod
     def _ensure_aware(dt_obj: datetime | None, ref_now: datetime) -> datetime | None:
-        """Attach reference timezone if a parsed timestamp is timezone-naive."""
+        """Attach reference timezone (preserving DST fold) if a parsed timestamp is naive."""
         if dt_obj is None:
             return None
         if dt_obj.tzinfo is None and ref_now.tzinfo is not None:
-            return dt_obj.replace(tzinfo=ref_now.tzinfo)
+            return dt_obj.replace(tzinfo=ref_now.tzinfo, fold=ref_now.fold)
         return dt_obj
 
     @staticmethod
@@ -469,7 +490,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         parsed_time = self._ensure_aware(dt_util.parse_datetime(st.state), now)
         if parsed_time:
-            diff_min = (parsed_time - now).total_seconds() / 60.0
+            diff_min = self._elapsed_seconds(now, parsed_time) / 60.0
             # Ignore stale timestamps more than 2 minutes in the past or beyond 24 h
             if -2.0 <= diff_min <= 1440.0:
                 radar_minutes = max(0.1, round(diff_min, 1))
@@ -478,8 +499,10 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif isinstance(attrs.get("data"), list) and attrs.get("data"):
             # Parse DWD-style radar forecast list limited to the configured buffer.
             # Scale intensity units (mm/h, in/h) by bucket duration so rates are not summed as raw mm.
-            is_rate_unit = unit in ("mm/h", "in/h", "in/hr", "inch/h", "inch/hr")
+            is_rate_unit = unit in ("mm/h", "mm/hr", "l/m²/h", "l/m2/h", "in/h", "in/hr", "inch/h", "inch/hr")
             parsed_items: list[tuple[datetime, float]] = []
+            prev_dt: datetime | None = None
+            naive_fold = 0
             for item in attrs["data"]:
                 if not isinstance(item, dict):
                     continue
@@ -488,30 +511,42 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if dt_raw is None or val_raw is None:
                     continue
                 f_val = max(0.0, self._convert_precip_to_mm(val_raw, unit, round_result=False))
-                p_dt = self._ensure_aware(dt_util.parse_datetime(str(dt_raw)), now)
-                if p_dt:
-                    parsed_items.append((p_dt, f_val))
-            parsed_items.sort(key=lambda pair: pair[0])
+                raw_dt = dt_util.parse_datetime(str(dt_raw))
+                if raw_dt is None:
+                    continue
+                if raw_dt.tzinfo is None and now.tzinfo is not None:
+                    p_dt = raw_dt.replace(tzinfo=now.tzinfo, fold=naive_fold)
+                    if prev_dt is not None and self._elapsed_seconds(prev_dt, p_dt) < 0:
+                        flipped = raw_dt.replace(tzinfo=now.tzinfo, fold=1)
+                        if self._elapsed_seconds(prev_dt, flipped) >= 0:
+                            naive_fold = 1
+                            p_dt = flipped
+                else:
+                    p_dt = raw_dt
+                prev_dt = p_dt
+                parsed_items.append((p_dt, f_val))
+            parsed_items.sort(key=lambda pair: dt_util.as_utc(pair[0]))
 
             default_step_h = 5.0 / 60.0
             future_sum = 0.0
             first_rain_min: float | None = None
             for idx, (p_dt, f_val) in enumerate(parsed_items):
-                d_min = (p_dt - now).total_seconds() / 60.0
+                d_min = self._elapsed_seconds(now, p_dt) / 60.0
                 in_window = (
                     (-5.0 <= d_min < float(radar_buffer))
                     if is_rate_unit
                     else (-5.0 <= d_min <= float(radar_buffer))
                 )
                 if in_window:
+                    bucket_h = default_step_h
                     if is_rate_unit:
                         next_h = (
-                            (parsed_items[idx + 1][0] - p_dt).total_seconds() / 3600.0
+                            self._elapsed_seconds(p_dt, parsed_items[idx + 1][0]) / 3600.0
                             if idx + 1 < len(parsed_items)
                             else 0.0
                         )
                         prev_h = (
-                            (p_dt - parsed_items[idx - 1][0]).total_seconds() / 3600.0
+                            self._elapsed_seconds(parsed_items[idx - 1][0], p_dt) / 3600.0
                             if idx > 0
                             else 0.0
                         )
@@ -524,13 +559,13 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         else:
                             step_h = default_step_h
                         bucket_h = min(step_h, 1.0)
-                        if d_min >= 0.0:
-                            remaining_h = max(0.0, (float(radar_buffer) - d_min) / 60.0)
-                            bucket_h = min(bucket_h, remaining_h)
+                        bucket_start = max(0.0, d_min)
+                        bucket_end = min(float(radar_buffer), d_min + (bucket_h * 60.0))
+                        bucket_h = max(0.0, (bucket_end - bucket_start) / 60.0)
                         future_sum += f_val * bucket_h
                     else:
                         future_sum += f_val
-                    if f_val > 0.0 and first_rain_min is None:
+                    if f_val > 0.0 and (not is_rate_unit or bucket_h > 0.0) and first_rain_min is None:
                         first_rain_min = max(0.1, round(d_min, 1))
             # Only report arrival time when buffer-scoped precipitation reaches the threshold,
             # preventing single trace blips from bypassing rate scaling.
@@ -545,6 +580,9 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "l/m²",
                     "l/m2",
                     "mm/h",
+                    "mm/hr",
+                    "l/m²/h",
+                    "l/m2/h",
                     "in",
                     "in/h",
                     "in/hr",
@@ -616,7 +654,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Finalize the active mowing session and add its duration to today's total."""
         if self._session_start_time is None:
             return
-        duration_min = max(0.0, (end_time - self._session_start_time).total_seconds() / 60.0)
+        duration_min = max(0.0, self._elapsed_seconds(self._session_start_time, end_time) / 60.0)
         self.mowed_minutes_today += duration_min
         _LOGGER.info(
             "MowMaster: Session finished. Duration: %.1f min. Today: %.1f min",
@@ -661,9 +699,21 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._pending_edge_cut_run = None
             self._pending_edge_cut_at = None
             if self._session_start_time is not None:
-                # Session continued across restart, brief disconnect, or mowing sub-state change
-                self._session_restored = False
-                self._session_last_seen = now
+                # Split very long unavailable gaps (> 10 min) so offline time is not billed as mowing
+                if (
+                    old_val in UNAVAILABLE_STATES
+                    and self._session_last_seen is not None
+                    and self._elapsed_seconds(self._session_last_seen, now) > 600
+                ):
+                    self._close_session(self._session_last_seen)
+                    self._session_start_time = now
+                    self._session_last_seen = now
+                    self._session_restored = False
+                    should_save = True
+                else:
+                    # Session continued across restart, brief disconnect, or mowing sub-state change
+                    self._session_restored = False
+                    self._session_last_seen = now
             elif old_val in UNAVAILABLE_STATES or not old_val:
                 # Do not count a new run or clear edge cut when transitioning from unavailable/unknown
                 _LOGGER.info(
@@ -784,7 +834,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if (
             self._cached_forecast_date == today_str
             and self._last_forecast_fetch
-            and (now - self._last_forecast_fetch).total_seconds() < 1800
+            and self._elapsed_seconds(self._last_forecast_fetch, now) < 1800
             and self._cached_t_max is not None
         ):
             return
@@ -810,6 +860,12 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         if fc_type == "daily":
                             selected: dict[str, Any] | None = None
                             has_any_dates = False
+                            all_utc_midnight = all(
+                                not isinstance(it, dict)
+                                or not it.get("datetime")
+                                or str(it["datetime"]).endswith(("T00:00:00Z", "T00:00:00+00:00"))
+                                for it in fc_list
+                            )
                             for item in fc_list:
                                 if not isinstance(item, dict):
                                     continue
@@ -819,16 +875,22 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 raw_dt = item.get("datetime")
                                 if raw_dt:
                                     raw_dt_str = str(raw_dt)
-                                    item_dt = self._ensure_aware(
-                                        dt_util.parse_datetime(raw_dt_str), now
-                                    )
-                                    if item_dt:
-                                        item_date = dt_util.as_local(item_dt).date().isoformat()
-                                    else:
+                                    if all_utc_midnight:
                                         try:
                                             item_date = date.fromisoformat(raw_dt_str[:10]).isoformat()
                                         except ValueError:
                                             item_date = None
+                                    else:
+                                        item_dt = self._ensure_aware(
+                                            dt_util.parse_datetime(raw_dt_str), now
+                                        )
+                                        if item_dt:
+                                            item_date = dt_util.as_local(item_dt).date().isoformat()
+                                        else:
+                                            try:
+                                                item_date = date.fromisoformat(raw_dt_str[:10]).isoformat()
+                                            except ValueError:
+                                                item_date = None
                                 if item_date is not None:
                                     has_any_dates = True
                                     if item_date == today_str:
@@ -949,7 +1011,10 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         temp_sensor = self._get_opt(CONF_SENSOR_TEMP)
         raw_temp, temp_attrs = self._read_optional_float(temp_sensor)
         if raw_temp is not None:
-            current_temp = self._convert_temp_to_c(raw_temp, temp_attrs.get(ATTR_UNIT_OF_MEASUREMENT))
+            t_unit = temp_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
+            if not t_unit and hasattr(self.hass, "config") and hasattr(self.hass.config, "units"):
+                t_unit = getattr(self.hass.config.units, "temperature_unit", None)
+            current_temp = self._convert_temp_to_c(raw_temp, t_unit)
             has_local_temp = True
         elif temp_attrs.get(ATTR_TEMPERATURE) is not None:
             parsed_attr_temp = self._parse_finite_float(temp_attrs[ATTR_TEMPERATURE])
@@ -1029,7 +1094,10 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if dew_sensor and not local_temp_and_hum:
             raw_dew, dew_attrs = self._read_optional_float(dew_sensor)
             if raw_dew is not None:
-                dew_c = self._convert_temp_to_c(raw_dew, dew_attrs.get(ATTR_UNIT_OF_MEASUREMENT))
+                dew_unit = dew_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
+                if not dew_unit and hasattr(self.hass, "config") and hasattr(self.hass.config, "units"):
+                    dew_unit = getattr(self.hass.config.units, "temperature_unit", None)
+                dew_c = self._convert_temp_to_c(raw_dew, dew_unit)
                 # Physical bound: dew point cannot exceed local ambient air temperature
                 dew_point = min(current_temp, dew_c)
             else:
@@ -1075,9 +1143,10 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         wind_speed: float | None = None
         raw_wind, wind_attrs = self._read_optional_float(wind_sensor)
         if raw_wind is not None:
-            wind_speed = self._convert_wind_to_kmh(
-                raw_wind, wind_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
-            )
+            wind_unit = wind_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
+            if not wind_unit and hasattr(self.hass, "config") and hasattr(self.hass.config, "units"):
+                wind_unit = getattr(self.hass.config.units, "wind_speed_unit", None)
+            wind_speed = self._convert_wind_to_kmh(raw_wind, wind_unit)
         if (
             wind_speed is None
             and weather_state
@@ -1099,9 +1168,10 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         diff_sonne: float = 0.0
         raw_diff, diff_attrs = self._read_optional_float(solar_diff_sensor)
         if raw_diff is not None:
-            diff_sonne = self._convert_temp_delta_to_c(
-                raw_diff, diff_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
-            )
+            diff_unit = diff_attrs.get(ATTR_UNIT_OF_MEASUREMENT)
+            if not diff_unit and hasattr(self.hass, "config") and hasattr(self.hass.config, "units"):
+                diff_unit = getattr(self.hass.config.units, "temperature_unit", None)
+            diff_sonne = self._convert_temp_delta_to_c(raw_diff, diff_unit)
 
         # Solar pyranometer (W/m²) or illuminance (lx/lux, converted to W/m²)
         solar_sensor = self._get_opt(CONF_SENSOR_SOLAR)
@@ -1202,7 +1272,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else:
                 moisture_score = round(self.internal_moisture_score, 1)
         else:
-            elapsed_sec = max(0.0, (now - self._last_moisture_update).total_seconds())
+            elapsed_sec = max(0.0, self._elapsed_seconds(self._last_moisture_update, now))
             delta_hours = min(1.0, elapsed_sec / 3600.0)
             self._last_moisture_update = now
 
@@ -1211,9 +1281,12 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 or mower_rain_active
                 or is_rain_condition(weather_cond)
             )
+            has_valid_weather = bool(
+                weather_state and weather_state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            )
 
-            # Smart cold-start initialization if no saved state exists yet
-            if not self._moisture_initialized:
+            # Defer cold-start seeding until at least one real temp or weather state is available
+            if not self._moisture_initialized and (has_real_temp or has_valid_weather):
                 sun_shining = (
                     diff_sonne >= solar_diff_threshold
                     or solar_rad >= 120.0
@@ -1242,7 +1315,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         dew_carryover = 55.0
                     else:
                         end_ref = min(now, sunset) if sunset is not None else now
-                        drying_hours = max(0.0, (end_ref - drying_start).total_seconds() / 3600.0)
+                        drying_hours = max(0.0, self._elapsed_seconds(drying_start, end_ref) / 3600.0)
                         eff_drying = max(drying_rate, 3.0 if sun_shining else 1.5)
                         dew_carryover = max(0.0, 55.0 - (drying_hours * eff_drying))
 
@@ -1257,15 +1330,16 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     dew_spread,
                 )
 
-            if rain_active:
-                self.internal_moisture_score = max(self.internal_moisture_score, 35.0)
+            if self._moisture_initialized:
+                if rain_active:
+                    self.internal_moisture_score = max(self.internal_moisture_score, 35.0)
 
-            delta = (wetting_rate - drying_rate) * delta_hours
-            ziel_max = 100.0 if rain_active else max(self.internal_moisture_score, 55.0)
-            # Keep full floating-point precision in memory so slow drying at 1 s updates does not stall
-            self.internal_moisture_score = min(
-                ziel_max, max(0.0, self.internal_moisture_score + delta)
-            )
+                delta = (wetting_rate - drying_rate) * delta_hours
+                ziel_max = 100.0 if rain_active else max(self.internal_moisture_score, 55.0)
+                # Keep full floating-point precision in memory so slow drying at 1 s updates does not stall
+                self.internal_moisture_score = min(
+                    ziel_max, max(0.0, self.internal_moisture_score + delta)
+                )
             moisture_score = round(self.internal_moisture_score, 1)
 
         moisture_threshold = float(self._get_opt(CONF_MOISTURE_THRESHOLD, DEFAULT_MOISTURE_THRESHOLD))
@@ -1322,7 +1396,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if (not self._session_restored and current_mower_state in MOWING_STATES)
                 else (self._session_last_seen or self._session_start_time)
             )
-            ongoing_min = max(0.0, (end_ref - self._session_start_time).total_seconds() / 60.0)
+            ongoing_min = max(0.0, self._elapsed_seconds(self._session_start_time, end_ref) / 60.0)
             elapsed_today += ongoing_min
 
         remaining_minutes = max(0, int(round(target_minutes - elapsed_today)))
@@ -1420,28 +1494,27 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
 
         now = dt_util.now()
-        # Prevent duplicate command spam within 45 seconds
-        if self._last_auto_cmd_time and (now - self._last_auto_cmd_time).total_seconds() < 45:
-            return
-
         current_state = data.get("current_mower_state", "unknown")
         is_permitted = data.get("mowing_permitted", False)
         remaining_min = data.get("remaining_minutes_today", 0)
 
         # Mower is active - check limits and acute weather changes
+        # Only throttle recalls against a recent dock command so acute stops after a start are never dropped.
         if current_state in MOWING_STATES:
+            if self._last_dock_cmd_time and self._elapsed_seconds(self._last_dock_cmd_time, now) < 45:
+                return
             max_run = int(self._get_opt(CONF_MAX_RUN_TIME, 0))
             if max_run > 0 and self._session_start_time:
-                ongoing_min = (now - self._session_start_time).total_seconds() / 60.0
+                ongoing_min = self._elapsed_seconds(self._session_start_time, now) / 60.0
                 if ongoing_min >= max_run:
                     _LOGGER.info("MowMaster: Max session limit reached (%.1f min). Recalling.", ongoing_min)
-                    self._last_auto_cmd_time = now
+                    self._last_dock_cmd_time = now
                     await self.async_dock_mower()
                     return
 
             if remaining_min <= 0:
                 _LOGGER.info("MowMaster: Daily budget finished. Recalling mower to dock.")
-                self._last_auto_cmd_time = now
+                self._last_dock_cmd_time = now
                 await self.async_dock_mower()
                 return
 
@@ -1455,23 +1528,25 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "MowMaster: Unsafe condition (%s). Calling mower home immediately.",
                     data.get("blocking_reasons"),
                 )
-                self._last_auto_cmd_time = now
+                self._last_dock_cmd_time = now
                 await self.async_dock_mower()
                 return
 
         # Mower is docked - check if conditions are green
         elif current_state in DOCKED_STATES:
+            if self._last_start_cmd_time and self._elapsed_seconds(self._last_start_cmd_time, now) < 45:
+                return
             multi_cycle = bool(self._get_opt(CONF_MULTI_CYCLE, True))
             if is_permitted and remaining_min >= 15:
-                if self.mowed_minutes_today == 0 or multi_cycle:
+                if self.mowed_minutes_today < 1.0 or multi_cycle:
                     _LOGGER.info(
                         "MowMaster: Optimal slot! Remaining: %d min. Dispatching mower.",
                         remaining_min,
                     )
-                    self._last_auto_cmd_time = now
+                    self._last_start_cmd_time = now
                     await self.async_start_mowing()
 
-    async def async_start_mowing(self) -> None:
+    async def async_start_mowing(self, manual: bool = False) -> None:
         """Trigger mower start, executing edge-cutting service if scheduled."""
         mower_entity = self._get_opt(CONF_MOWER_ENTITY)
         if not mower_entity:
@@ -1484,11 +1559,12 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         now = dt_util.now()
         if (
-            not self.edge_cut_next
+            not manual
+            and not self.edge_cut_next
             and interval_edge_due
             and self._pending_edge_cut_run == next_run_number
             and self._pending_edge_cut_at is not None
-            and (now - self._pending_edge_cut_at).total_seconds() < 900
+            and self._elapsed_seconds(self._pending_edge_cut_at, now) < 900
         ):
             _LOGGER.debug(
                 "MowMaster: Skipping duplicate interval edge cut for run #%d while awaiting mower start.",
@@ -1504,12 +1580,13 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             prefix_low = prefix.lower()
             raw_data = self._get_opt(CONF_EDGE_CUT_DATA)
 
-            # Support direct entity IDs (e.g. button.mower_edge_cut, script.*, switch.*)
+            # Support direct entity IDs (e.g. button.mower_edge_cut, script.*, switch.*, input_boolean.*)
             target_low = target_part.lower()
             is_generic_action = target_low in ("press", "turn_on", "turn_off", "toggle")
             direct_state = (
                 self.hass.states.get(edge_lookup)
-                if prefix_low in ("button", "input_button", "script", "switch") and not is_generic_action
+                if prefix_low in ("button", "input_button", "script", "switch", "input_boolean")
+                and not is_generic_action
                 else None
             )
             if prefix_low in ("button", "input_button") and not is_generic_action:
@@ -1525,7 +1602,7 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     domain = ""
                     svc = ""
                     call_data = {}
-            elif prefix_low in ("script", "switch") and not is_generic_action:
+            elif prefix_low in ("script", "switch", "input_boolean") and not is_generic_action:
                 if direct_state is not None and (direct_state.state or "").lower() != STATE_UNAVAILABLE:
                     domain = prefix_low
                     svc = "turn_on"
@@ -1562,29 +1639,40 @@ class MowMasterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             edge_str,
                             err,
                         )
+                        if not manual and not self.edge_cut_next and interval_edge_due:
+                            self._pending_edge_cut_run = next_run_number
+                            self._pending_edge_cut_at = now
                         return
 
                 target_eid = call_data.get("entity_id")
                 target_is_generic = (
-                    domain in ("button", "input_button", "script", "switch")
+                    domain in ("button", "input_button", "script", "switch", "input_boolean", "homeassistant")
                     and svc in ("press", "turn_on", "turn_off", "toggle")
                 )
-                target_state = (
-                    self.hass.states.get(target_eid)
-                    if target_is_generic and isinstance(target_eid, str)
-                    else None
-                )
-                if target_is_generic and (
-                    not target_eid
-                    or target_eid == mower_entity
-                    or (
-                        isinstance(target_eid, str)
-                        and (
-                            target_state is None
-                            or (target_state.state or "").lower() == STATE_UNAVAILABLE
-                        )
-                    )
-                ):
+                mower_low = mower_entity.lower()
+                invalid_target = False
+                if target_is_generic:
+                    if isinstance(target_eid, str):
+                        t_list = [target_eid]
+                    elif isinstance(target_eid, list) and target_eid:
+                        t_list = target_eid
+                    else:
+                        t_list = []
+                        invalid_target = True
+                    for t_id in t_list:
+                        if not isinstance(t_id, str) or not t_id.strip():
+                            invalid_target = True
+                            break
+                        t_low = t_id.strip().lower()
+                        t_state = self.hass.states.get(t_low)
+                        if (
+                            t_low == mower_low
+                            or t_state is None
+                            or (t_state.state or "").lower() == STATE_UNAVAILABLE
+                        ):
+                            invalid_target = True
+                            break
+                if target_is_generic and invalid_target:
                     _LOGGER.warning(
                         "MowMaster: No available target %s entity found for '%s'; falling back to lawn_mower.start_mowing.",
                         domain,

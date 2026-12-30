@@ -119,7 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MowMasterConfigEntry) ->
     async def handle_start_mowing(call: ServiceCall) -> None:
         """Service call to trigger mowing."""
         for coord in _get_target_coordinators(hass, call):
-            await coord.async_start_mowing()
+            await coord.async_start_mowing(manual=True)
 
     async def handle_dock_mower(call: ServiceCall) -> None:
         """Service call to dock mower."""

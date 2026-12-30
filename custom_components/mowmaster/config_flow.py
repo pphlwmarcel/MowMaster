@@ -642,6 +642,10 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
                 opts[CONF_CLEARED_SENSORS] = cleared
 
             opts.update(user_input)
+            if new_mower and new_mower != old_mower:
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, unique_id=f"mowmaster_{new_mower}"
+                )
             return await self._async_save_options()
 
         return self.async_show_form(

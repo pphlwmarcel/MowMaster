@@ -308,3 +308,60 @@ class TestEngine(unittest.TestCase):
         self.assertTrue(res.growth_dormant_blocked)
         self.assertFalse(res.battery_blocked)
 
+    def test_direct_nan_inf_guards_round4(self) -> None:
+        self.assertEqual(calculate_photoperiod(float("nan"), 150), (12.0, 0.0))
+        self.assertEqual(
+            calculate_drying_rate(20.0, 10.0, wind_kmh=float("inf"), sun_elevation=30.0),
+            0.0,
+        )
+        self.assertEqual(calculate_gdd(20.0, float("nan")), 0.0)
+        idx, _, _ = calculate_growth_index(float("nan"))
+        self.assertEqual(idx, 0.0)
+        # Non-finite custom capacity falls back safely to default mower capacity (50 m²/h -> 107 min)
+        self.assertEqual(
+            calculate_daily_target_minutes(250.0, "chaos", 1.0, custom_capacity_m2h=float("inf")),
+            107,
+        )
+        res = evaluate_slot(
+            now=datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc),
+            current_temp=30.0,
+            dew_point=10.0,
+            weather_condition="sunny",
+            moisture_score=10.0,
+            moisture_threshold=float("nan"),
+            dew_spread_threshold=float("nan"),
+            heat_limit=float("nan"),
+            min_temp=float("nan"),
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertTrue(res.heat_blocked)
+        self.assertTrue(res.dew_blocked)
+
+        # Round 5 fail-closed checks on non-finite direct engine calls
+        from custom_components.mowmaster.engine import calculate_wetting_rate
+
+        self.assertEqual(is_surface_dry(float("nan"), 3.0, float("nan"), 2.5), (False, "lawn_surface_wet"))
+        self.assertEqual(calculate_wetting_rate(float("nan"), 10.0, 95.0, diff_sonne=-2.0, sun_elevation=0.0), 0.0)
+        self.assertEqual(calculate_soil_factor(float("nan")), 1.0)
+        self.assertEqual(calculate_photoperiod(50.0, float("nan")), (12.0, 0.0))
+        res_wet_nan = evaluate_slot(
+            now=datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc),
+            current_temp=20.0,
+            dew_point=10.0,
+            weather_condition="sunny",
+            moisture_score=float("nan"),
+            rain_rate_mmh=float("inf"),
+            rain_radar_minutes=10.0,
+            radar_buffer_minutes=float("nan"),
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertFalse(res_wet_nan.permitted)
+        self.assertTrue(res_wet_nan.rain_blocked)
+        self.assertTrue(res_wet_nan.dew_blocked)
+

@@ -96,6 +96,8 @@ def calculate_photoperiod(latitude: float, day_of_year: int) -> tuple[float, flo
     seasonal_trend < 0: Days are shortening (Summer heading into Autumn/Winter).
     Works globally for Northern, Southern and Equatorial hemispheres.
     """
+    if not math.isfinite(float(latitude)) or not math.isfinite(float(day_of_year)):
+        return 12.0, 0.0
     lat_rad = math.radians(max(-89.5, min(89.5, float(latitude))))
 
     # Solar declination angle (Cooper 1969)
@@ -194,6 +196,11 @@ def calculate_drying_rate(
     daylight_hours: float = 12.0,
 ) -> float:
     """Calculate lawn surface drying rate (pts/h) using physical energy balance."""
+    if not all(
+        math.isfinite(float(v))
+        for v in (temp_c, dew_c, wind_kmh, diff_sonne, solar_rad_wm2, rain_mm, sun_elevation, daylight_hours)
+    ):
+        return 0.0
     spreizung = temp_c - dew_c
     strahlung_nacht = min(diff_sonne, 0.0)
     t_halm = temp_c + strahlung_nacht
@@ -266,6 +273,13 @@ def calculate_wetting_rate(
     has_solar_diff_sensor: bool = True,
 ) -> float:
     """Calculate lawn surface wetting rate (pts/h) from precipitation, fog, or night dew condensation."""
+    if not math.isfinite(float(rain_mm)):
+        rain_mm = 0.0
+    if not all(
+        math.isfinite(float(v))
+        for v in (temp_c, dew_c, humidity_percent, wind_kmh, diff_sonne, sun_elevation)
+    ):
+        return 0.0
     cond = (weather_condition or "").lower()
 
     if rain_mm > 0.0 or mower_wet or is_rain_condition(cond):
@@ -311,6 +325,8 @@ def calculate_gdd(
     Uses true daily average temperature without artificially clamping cold nights up to t_base,
     so frost/cold nights accurately reduce daily mean soil & grass temperature.
     """
+    if not math.isfinite(float(t_max)) or not math.isfinite(float(t_min)):
+        return 0.0
     t_high = max(float(t_max), float(t_min))
     t_low = min(float(t_max), float(t_min))
 
@@ -337,7 +353,10 @@ def calculate_soil_factor(
 ) -> float:
     """Calculate growth multiplier based on soil moisture or irrigation setting."""
     if soil_moisture_percent is not None:
-        sm = max(0.0, min(100.0, float(soil_moisture_percent)))
+        raw_sm = float(soil_moisture_percent)
+        if not math.isfinite(raw_sm):
+            return 1.0
+        sm = max(0.0, min(100.0, raw_sm))
         if sm < 15.0:
             return 0.3  # Drought dormancy
         if sm < 25.0:
@@ -370,11 +389,13 @@ def calculate_growth_index(
     and calculates exact season factor from latitude and day of year worldwide.
     Returns (growth_index, season_factor, daylight_hours).
     """
+    season_factor, daylight_hours = calculate_seasonal_growth_factor(latitude, day_of_year)
+    if not all(math.isfinite(float(v)) for v in (gdd, fertilizer_factor, soil_factor)):
+        return 0.0, season_factor, daylight_hours
     # C3 grass optimum curve: above GDD=15 (mean temp > 21°C), photorespiration tapers net growth
     effective_gdd = gdd if gdd <= 15.0 else 15.0 + (gdd - 15.0) * 0.35
     base_growth = effective_gdd / 10.0
 
-    season_factor, daylight_hours = calculate_seasonal_growth_factor(latitude, day_of_year)
     index = base_growth * season_factor * fertilizer_factor * soil_factor
     growth_index = round(max(0.0, min(3.0, index)), 2)
     return growth_index, season_factor, daylight_hours
@@ -399,7 +420,7 @@ def calculate_daily_target_minutes(
         return 0
     area = max(10.0, raw_area)
 
-    if custom_capacity_m2h and custom_capacity_m2h > 5.0:
+    if custom_capacity_m2h is not None and math.isfinite(float(custom_capacity_m2h)) and float(custom_capacity_m2h) > 5.0:
         capacity = float(custom_capacity_m2h)
     elif mower_type == MOWER_TYPE_SYSTEMATIC:
         capacity = DEFAULT_CAPACITY_SYSTEMATIC
@@ -445,6 +466,17 @@ def is_surface_dry(
     """
     if mower_rain_sensor:
         return False, "rain_active"
+
+    if not math.isfinite(float(moisture_score)):
+        return False, "lawn_surface_wet"
+    if not math.isfinite(float(moisture_threshold)):
+        moisture_threshold = DEFAULT_MOISTURE_THRESHOLD
+    if not math.isfinite(float(dew_spread)):
+        return False, "dew_spread_low"
+    if not math.isfinite(float(dew_spread_threshold)):
+        dew_spread_threshold = DEFAULT_DEW_SPREAD_MIN
+    if not math.isfinite(float(sun_elevation)):
+        sun_elevation = 0.0
 
     if moisture_score >= moisture_threshold:
         return False, "lawn_surface_wet"
@@ -519,23 +551,35 @@ def evaluate_slot(
     """Comprehensive evaluation matching physical lawn requirements and user criteria."""
     blocking_reasons: list[str] = []
 
-    # Sanitize non-finite numeric inputs so NaN/inf never silently bypass guards
+    # Sanitize non-finite numeric inputs so NaN/inf never silently bypass guards (fail closed on wet/rain)
     if not math.isfinite(rain_rate_mmh):
-        rain_rate_mmh = 0.0
+        rain_rate_mmh = 1.0 if rain_rate_mmh > 0 else 0.0
     if rain_radar_minutes is not None and not math.isfinite(rain_radar_minutes):
         rain_radar_minutes = None
     if rain_radar_sum is not None and not math.isfinite(rain_radar_sum):
-        rain_radar_sum = None
+        rain_radar_sum = RADAR_RAIN_THRESHOLD_MM if rain_radar_sum > 0 else None
+    if not math.isfinite(radar_buffer_minutes):
+        radar_buffer_minutes = DEFAULT_RADAR_RAIN_BUFFER
     if battery_level is not None and not math.isfinite(battery_level):
         battery_level = None
+    if not math.isfinite(min_battery):
+        min_battery = DEFAULT_MIN_BATTERY
     if not math.isfinite(moisture_score):
-        moisture_score = 0.0
+        moisture_score = 100.0
     if not math.isfinite(current_temp):
         current_temp = 10.0
     if not math.isfinite(dew_point):
         dew_point = current_temp
     if not math.isfinite(growth_index):
         growth_index = 0.0
+    if not math.isfinite(heat_limit):
+        heat_limit = DEFAULT_HEAT_LIMIT
+    if not math.isfinite(min_temp):
+        min_temp = DEFAULT_MIN_TEMP
+    if not math.isfinite(moisture_threshold):
+        moisture_threshold = DEFAULT_MOISTURE_THRESHOLD
+    if not math.isfinite(dew_spread_threshold):
+        dew_spread_threshold = DEFAULT_DEW_SPREAD_MIN
 
     # 1. Rain & Weather Condition Check
     rain_blocked = False

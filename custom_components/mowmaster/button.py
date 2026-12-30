@@ -76,7 +76,7 @@ class StartMowingNowButton(MowMasterBaseButton):
 
     async def async_press(self) -> None:
         """Handle button press."""
-        await self.coordinator.async_start_mowing()
+        await self.coordinator.async_start_mowing(manual=True)
 
 
 class DockMowerButton(MowMasterBaseButton):

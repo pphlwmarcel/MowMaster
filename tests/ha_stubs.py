@@ -79,9 +79,11 @@ class FakeConfigEntries:
     def async_entries(self, domain: str) -> list:
         return [e for e in self._entries.values() if getattr(e, "domain", None) == domain]
 
-    def async_update_entry(self, entry, options=None) -> None:
+    def async_update_entry(self, entry, options=None, unique_id=None) -> None:
         if options is not None:
             entry.options = dict(options)
+        if unique_id is not None:
+            entry.unique_id = unique_id
 
     async def async_forward_entry_setups(self, entry, platforms) -> None:
         return None
@@ -381,6 +383,11 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
         "homeassistant.util.dt",
         now=lambda: clock["now"],
         as_local=lambda dt_obj: dt_obj,
+        as_utc=lambda dt_obj: (
+            dt_obj.astimezone(timezone.utc)
+            if dt_obj.tzinfo is not None
+            else dt_obj.replace(tzinfo=timezone.utc)
+        ),
         parse_datetime=lambda s: datetime.fromisoformat(s) if _is_iso(s) else None,
     )
     mod("homeassistant.util.unit_conversion", TemperatureConverter=TemperatureConverter)
