@@ -58,8 +58,6 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 
 2. Klicke auf **Installieren** (bzw. **Herunterladen**) und starte Home Assistant neu.
 
-*(Unter Home Assistant vor `2026.11` lässt sich MowMaster entsprechend direkt über **HACS** installieren, ohne ein benutzerdefiniertes Repository anzulegen.)*
-
 ### Option B: Manuelle Installation
 1. Kopiere den Ordner `custom_components/mowmaster` aus diesem Repository in dein Home Assistant Konfigurationsverzeichnis unter `/config/custom_components/mowmaster`.
 2. Starte Home Assistant neu.
