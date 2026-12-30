@@ -207,6 +207,9 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
         async def async_save(self, data):
             self.saved.append(dict(data))
 
+        async def async_remove(self):
+            self.removed = True
+
     class ConfigEntry:
         def __class_getitem__(cls, item):
             return cls
@@ -356,6 +359,7 @@ def install_ha_stubs(dt_clock: dict[str, datetime] | None = None) -> dict[str, d
     mod(
         "homeassistant.util.dt",
         now=lambda: clock["now"],
+        as_local=lambda dt_obj: dt_obj,
         parse_datetime=lambda s: datetime.fromisoformat(s) if _is_iso(s) else None,
     )
     mod("homeassistant.util.unit_conversion", TemperatureConverter=TemperatureConverter)

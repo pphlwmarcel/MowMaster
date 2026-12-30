@@ -196,3 +196,73 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(daylight, 0.0)
         idx, factor, _ = calculate_growth_index(gdd=10.0, latitude=75.0, day_of_year=355)
         self.assertEqual((idx, factor), (0.0, 0.0))
+
+    def test_smooth_season_factor_across_summer_solstice(self) -> None:
+        from custom_components.mowmaster.engine import calculate_seasonal_growth_factor
+
+        sf_171, _ = calculate_seasonal_growth_factor(49.33, 171)
+        sf_172, _ = calculate_seasonal_growth_factor(49.33, 172)
+        sf_173, _ = calculate_seasonal_growth_factor(49.33, 173)
+        self.assertLess(abs(sf_171 - sf_173), 0.05)
+        self.assertLess(abs(sf_172 - sf_173), 0.05)
+
+    def test_radar_buffer_precedence_and_surface_vs_dew_flags(self) -> None:
+        now = datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc)
+        far_rain = evaluate_slot(
+            now=now,
+            current_temp=20.0,
+            dew_point=10.0,
+            weather_condition="sunny",
+            moisture_score=0.0,
+            rain_radar_minutes=180.0,
+            rain_radar_sum=0.5,
+            radar_buffer_minutes=60,
+            sunrise=now.replace(hour=4),
+            sunset=now.replace(hour=20),
+            sun_elevation=40.0,
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertTrue(far_rain.permitted)
+        self.assertFalse(far_rain.rain_blocked)
+
+        sum_only = evaluate_slot(
+            now=now,
+            current_temp=20.0,
+            dew_point=10.0,
+            weather_condition="sunny",
+            moisture_score=0.0,
+            rain_radar_minutes=None,
+            rain_radar_sum=0.5,
+            radar_buffer_minutes=60,
+            sunrise=now.replace(hour=4),
+            sunset=now.replace(hour=20),
+            sun_elevation=40.0,
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertTrue(sum_only.rain_blocked)
+
+        wet_surface_dry_dew = evaluate_slot(
+            now=now,
+            current_temp=20.0,
+            dew_point=16.4,
+            weather_condition="sunny",
+            moisture_score=10.0,
+            moisture_threshold=3.0,
+            dew_spread_threshold=2.5,
+            sunrise=now.replace(hour=4),
+            sunset=now.replace(hour=20),
+            sun_elevation=40.0,
+            sun_above_horizon=True,
+            growth_index=1.0,
+            remaining_minutes_today=60,
+            target_daily_minutes=60,
+        )
+        self.assertTrue(wet_surface_dry_dew.dew_blocked)
+        self.assertTrue(wet_surface_dry_dew.surface_wet)
+        self.assertFalse(wet_surface_dry_dew.dew_spread_low)

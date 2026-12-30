@@ -1,7 +1,7 @@
 # MowMaster 🌿🤖
 
 [![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
-[![Version](https://img.shields.io/badge/version-0.2.11-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
+[![Version](https://img.shields.io/badge/version-0.2.13-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **English** | [Deutsch](README.de.md)
@@ -50,20 +50,18 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 ### Requirements
 * **Home Assistant:** `2025.11.0` or newer (inline `brand/` icons render natively starting in `2026.3`; the built-in Marketplace is available starting in `2026.11`).
 
-<!-- ha-marketplace:exclude-start -->
 ### Option A: Home Assistant Marketplace (Recommended)
-1. Click the button below to open **MowMaster** directly in your Home Assistant Marketplace — or go to **Settings $\rightarrow$ Marketplace** and search for **MowMaster**:
+1. Open **Settings $\rightarrow$ Marketplace**, search for **MowMaster**, click **Install** (or **Download**), and restart Home Assistant.
+<!-- ha-marketplace:exclude-start -->
 
    [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
-
-2. Click **Install** (or **Download**) and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 *(On Home Assistant versions before `2026.11`, you can install MowMaster directly via **HACS** without adding a custom repository.)*
 
 ### Option B: Manual Installation
 1. Copy `custom_components/mowmaster` from this repository to `/config/custom_components/mowmaster` in your Home Assistant config directory.
 2. Restart Home Assistant.
-<!-- ha-marketplace:exclude-end -->
 
 ---
 
@@ -86,6 +84,8 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 
 ## 📊 Entities (25 Entities)
 
+> **Note on entity IDs:** The tables below list each entity's `translation_key` as a placeholder (`<domain>.<name>_<translation_key>`). When creating entities, Home Assistant generates the actual `entity_id` from your configured language's translated name (plus your device name / naming settings, e.g. area prefix).
+
 ### Binary Sensors (`binary_sensor`)
 | Entity | Description |
 | :--- | :--- |
@@ -97,7 +97,7 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 | `binary_sensor.<name>_quiet_hours_blocked` | `on` during configured quiet hours (e.g. 20:00–08:00). |
 | `binary_sensor.<name>_seasonal_time_blocked` | `on` while the sun is below the horizon (before sunrise / after sunset). |
 | `binary_sensor.<name>_growth_dormant_blocked` | `on` when grass growth is dormant due to cold or short winter days. |
-| `binary_sensor.<name>_battery_blocked` | `on` when the mower battery is below the configured minimum start level. |
+| `binary_sensor.<name>_battery_blocked` | `on` when the mower battery is below the configured minimum start level (fail-open when battery level is `unknown`/`unavailable`). |
 
 ### Sensors (`sensor`)
 | Entity | Unit | Description |
@@ -116,7 +116,7 @@ Grants permission (`binary_sensor.<name>_mowing_permitted`) only when all active
 ### Switches (`switch`)
 | Entity | Description |
 | :--- | :--- |
-| `switch.<name>_auto_mow` | **Autonomous mowing control:** Automatically dispatches the mower when permitted and recalls it on rain, heat, wildlife protection, quiet hours, or once the daily budget is reached. |
+| `switch.<name>_auto_mow` | **Autonomous mowing control (default: `off`):** While `off`, MowMaster only provides sensors and recommendations. When turned `on`, it automatically dispatches the mower once permitted with `≥ 15 min` remaining budget and recalls it on rain, heat, wildlife protection, quiet hours, `max_run_time`, or once the daily budget is reached. |
 | `switch.<name>_edge_cut_next` | Queues an edge cut for the next start command (resets automatically after starting). |
 
 ### Buttons (`button`)

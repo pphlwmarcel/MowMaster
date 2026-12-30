@@ -72,6 +72,8 @@ class SlotEvaluation:
     blocking_reasons: list[str] = field(default_factory=list)
     rain_blocked: bool = False
     dew_blocked: bool = False
+    surface_wet: bool = False
+    dew_spread_low: bool = False
     heat_blocked: bool = False
     cold_blocked: bool = False
     wildlife_blocked: bool = False
@@ -134,11 +136,8 @@ def calculate_seasonal_growth_factor(latitude: float, day_of_year: int) -> tuple
     else:
         factor = min(1.35, 1.25 + (daylight - 14.5) * 0.05)
 
-    # Phenological spring surge vs autumn dormancy allocation
-    if trend > 0:
-        factor *= 1.10
-    else:
-        factor *= 0.85
+    # Smooth phenological transition across solstices (1.10 at spring equinox, 0.975 at solstices, 0.85 at autumn equinox)
+    factor *= 0.975 + (0.125 * trend)
 
     season_factor = round(max(0.0, min(1.4, factor)), 2)
     return season_factor, daylight
@@ -495,18 +494,26 @@ def evaluate_slot(
         rain_blocked = True
         blocking_reasons.append("rain_active")
 
-    # Rain Radar imminent warning
-    if rain_radar_sum is not None and rain_radar_sum >= 0.2:
-        rain_blocked = True
-        if "rain_radar_approaching" not in blocking_reasons:
-            blocking_reasons.append("rain_radar_approaching")
-    elif rain_radar_minutes is not None and 0.0 < rain_radar_minutes <= radar_buffer_minutes:
+    # Rain Radar imminent warning (honor radar_buffer_minutes when timing is known)
+    if rain_radar_minutes is not None:
+        if 0.0 < rain_radar_minutes <= radar_buffer_minutes:
+            rain_blocked = True
+            if "rain_radar_approaching" not in blocking_reasons:
+                blocking_reasons.append("rain_radar_approaching")
+    elif rain_radar_sum is not None and rain_radar_sum >= 0.2:
         rain_blocked = True
         if "rain_radar_approaching" not in blocking_reasons:
             blocking_reasons.append("rain_radar_approaching")
 
     # 2. Moisture / Nässe-Score & Dew Spread Check
     dew_spread = round(max(0.0, current_temp - dew_point), 2)
+    effective_dew_min = (
+        min(1.5, dew_spread_threshold)
+        if (moisture_score <= 0.2 and sun_elevation > 20.0)
+        else dew_spread_threshold
+    )
+    surface_wet = moisture_score >= moisture_threshold
+    dew_spread_low = dew_spread < effective_dew_min
     surface_ok, dew_reason = is_surface_dry(
         moisture_score=moisture_score,
         moisture_threshold=moisture_threshold,
@@ -583,6 +590,8 @@ def evaluate_slot(
         blocking_reasons=blocking_reasons,
         rain_blocked=rain_blocked,
         dew_blocked=dew_blocked,
+        surface_wet=surface_wet,
+        dew_spread_low=dew_spread_low,
         heat_blocked=heat_blocked,
         cold_blocked=cold_blocked,
         wildlife_blocked=wildlife_blocked,

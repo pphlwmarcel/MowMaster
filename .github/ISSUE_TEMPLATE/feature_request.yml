@@ -1,0 +1,27 @@
+name: Feature Request
+description: Suggest a new feature, sensor support, or auto-discovery pattern for MowMaster
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What are you trying to achieve or what is currently missing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you would like this to work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (optional)
+      description: Example entity IDs, attributes, unit formats, or mower integration details (useful for auto-discovery or radar/solar sensor requests).
+      render: yaml

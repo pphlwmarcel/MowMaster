@@ -1,0 +1,162 @@
+name: Bug Report
+description: Report unexpected behavior, wrong mowing decisions, unit issues, or errors in MowMaster
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Filling out the fields below helps reproduce and fix issues without extra back-and-forth.
+        **Privacy note:** Please remove exact home coordinates, tokens, or personal details before submitting.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Area / Category
+      options:
+        - Mowing permission / blocking reasons
+        - Temperature or unit conversion (°C/°F, wind, rain, lux)
+        - Moisture score / drying or wetting rate
+        - Growth index / GDD / daily budget
+        - Session tracking / restart / mowed minutes
+        - Auto-mow dispatch / recall / quiet hours / wildlife
+        - Edge cutting
+        - Config flow / options flow / auto-discovery
+        - Rain radar parsing
+        - Services / multi-mower targeting
+        - Translations / UI / other
+    validations:
+      required: true
+
+  - type: input
+    id: mowmaster_version
+    attributes:
+      label: MowMaster Version
+      placeholder: e.g. 0.2.13
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant Core Version
+      placeholder: e.g. 2026.12.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      options:
+        - Home Assistant Marketplace
+        - HACS
+        - Manual copy
+    validations:
+      required: true
+
+  - type: dropdown
+    id: unit_system
+    attributes:
+      label: Home Assistant Unit System
+      options:
+        - Metric (°C, km/h, mm)
+        - Imperial (°F, mph, in)
+        - Mixed / custom sensor units
+    validations:
+      required: true
+
+  - type: input
+    id: location_context
+    attributes:
+      label: Rough Location / Timezone (optional)
+      description: Only needed for photoperiod, sunrise/sunset, or wildlife-window issues. Do not paste exact coordinates.
+      placeholder: e.g. Europe/Berlin (~50°N) or Pacific/Auckland (~37°S)
+
+  - type: input
+    id: mower_weather
+    attributes:
+      label: Mower & Weather Integrations
+      description: Which integrations provide your `lawn_mower.*` and `weather.*` entities?
+      placeholder: e.g. worxlandroid + dwd_weather / met.no
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: optional_sensors
+    attributes:
+      label: Configured Optional Sensors / Features
+      description: Check all options currently configured in MowMaster.
+      options:
+        - label: "`sensor_temp` (local temperature sensor or weather entity)"
+        - label: "`sensor_humidity`"
+        - label: "`sensor_dew_point`"
+        - label: "`sensor_moisture_score` (external wetness helper)"
+        - label: "`sensor_mower_rain`"
+        - label: "`sensor_rain`"
+        - label: "`sensor_rain_radar`"
+        - label: "`sensor_solar_diff` (differential temperature)"
+        - label: "`sensor_solar` (W/m² or lux)"
+        - label: "`sensor_solar_binary`"
+        - label: "`sensor_wind`"
+        - label: "`sensor_soil`"
+        - label: "`sensor_battery`"
+        - label: "`edge_cut_service` / `edge_cut_interval`"
+        - label: "`auto_mow` switch enabled (`on`)"
+        - label: "Multiple MowMaster instances configured"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior clearly (including date/time if relevant).
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Configure ...
+        2. Restart Home Assistant / wait for ...
+        3. Observe ...
+
+  - type: textarea
+    id: entity_states
+    attributes:
+      label: Relevant Entity States & Attributes
+      description: |
+        Paste state + attributes from **Tools → States** (named **Developer Tools** before HA 2026.8) for:
+        - `binary_sensor.<name>_mowing_permitted`
+        - your `lawn_mower.*` and `weather.*` entities
+        - any involved companion sensors (including `unit_of_measurement` / `temperature_unit` / `data` list if relevant)
+      render: yaml
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Home Assistant Logs
+      description: |
+        Check **Settings → System → Logs** and filter for `mowmaster`.
+        If needed, enable debug logging temporarily (`Settings → Devices & services → MowMaster → Enable debug logging`).
+      render: shell
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I tested on the latest released version of MowMaster.
+          required: true
+        - label: I checked existing issues for duplicates.
+          required: true
+        - label: I removed any secrets, tokens, or exact GPS coordinates.
+          required: true

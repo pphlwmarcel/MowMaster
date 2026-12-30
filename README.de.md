@@ -1,7 +1,7 @@
 # MowMaster 🌿🤖
 
 [![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
-[![Version](https://img.shields.io/badge/version-0.2.11-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
+[![Version](https://img.shields.io/badge/version-0.2.13-blue.svg)](https://github.com/pphlwmarcel/MowMaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [English](README.md) | **Deutsch**
@@ -50,20 +50,18 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 ### Voraussetzungen
 * **Home Assistant:** Mindestens `2025.11.0` (inline `brand/`-Icons werden ab `2026.3` nativ angezeigt; der integrierte Marketplace ist ab `2026.11` verfügbar).
 
-<!-- ha-marketplace:exclude-start -->
 ### Option A: Über den Home Assistant Marketplace (Empfohlen)
-1. Klicke auf den Button unten, um **MowMaster** direkt in deinem Home Assistant Marketplace zu öffnen – oder gehe zu **Einstellungen $\rightarrow$ Marketplace** und suche nach **MowMaster**:
+1. Öffne **Einstellungen $\rightarrow$ Marketplace**, suche nach **MowMaster**, klicke auf **Installieren** (bzw. **Herunterladen**) und starte Home Assistant neu.
+<!-- ha-marketplace:exclude-start -->
 
    [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pphlwmarcel&repository=MowMaster&category=integration)
-
-2. Klicke auf **Installieren** (bzw. **Herunterladen**) und starte Home Assistant neu.
+<!-- ha-marketplace:exclude-end -->
 
 *(Unter Home Assistant vor `2026.11` lässt sich MowMaster entsprechend direkt über **HACS** installieren, ohne ein benutzerdefiniertes Repository anzulegen.)*
 
 ### Option B: Manuelle Installation
 1. Kopiere den Ordner `custom_components/mowmaster` aus diesem Repository in dein Home Assistant Konfigurationsverzeichnis unter `/config/custom_components/mowmaster`.
 2. Starte Home Assistant neu.
-<!-- ha-marketplace:exclude-end -->
 
 ---
 
@@ -86,6 +84,8 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 
 ## 📊 Entitäten-Übersicht (25 Entitäten)
 
+> **Hinweis zu Entity-IDs:** Die Tabellen unten zeigen den jeweiligen `translation_key` als Platzhalter (`<domain>.<name>_<translation_key>`). Beim Anlegen erzeugt Home Assistant die tatsächliche `entity_id` aus dem übersetzten Anzeigenamen in deiner HA-Sprache (sowie Gerätename bzw. deinen Namenseinstellungen, z. B. Area-Präfix).
+
 ### Binäre Sensoren (`binary_sensor`)
 | Entität | Beschreibung |
 | :--- | :--- |
@@ -97,7 +97,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 | `binary_sensor.<name>_quiet_hours_blocked` | `on`, während die konfigurierte Ruhezeit (z.B. 20:00–08:00 Uhr) aktiv ist. |
 | `binary_sensor.<name>_seasonal_time_blocked` | `on`, solange die Sonne unter dem Horizont steht (Tageslicht-Blockade vor Sonnenaufgang / nach Sonnenuntergang). |
 | `binary_sensor.<name>_growth_dormant_blocked` | `on`, wenn aufgrund von Kälte oder kurzen Wintertagen aktuell kein biologisches Rasenwachstum stattfindet (Winterruhe). |
-| `binary_sensor.<name>_battery_blocked` | `on`, wenn der Akkustand des Mähers unter der konfigurierten Start-Mindestgrenze liegt. |
+| `binary_sensor.<name>_battery_blocked` | `on`, wenn der Akkustand des Mähers unter der konfigurierten Start-Mindestgrenze liegt (bei `unknown`/`unavailable` bewusst fail-open). |
 
 ### Sensoren (`sensor`)
 | Entität | Einheit | Beschreibung |
@@ -116,7 +116,7 @@ Gibt das Mähen (`binary_sensor.<name>_mowing_permitted`) nur frei, wenn alle Sc
 ### Schalter (`switch`)
 | Entität | Beschreibung |
 | :--- | :--- |
-| `switch.<name>_auto_mow` | **Autonome Mähsteuerung:** Wenn aktiv, startet MowMaster den Mäher bei Freigabe automatisch und ruft ihn bei Gefahren (Regen, Hitze, Dämmerung, Ruhezeit) oder nach Erreichen des Tagesbudgets sofort in die Station zurück. |
+| `switch.<name>_auto_mow` | **Autonome Mähsteuerung (Standard: `off`):** Im Zustand `off` liefert MowMaster nur Sensoren und Empfehlungen. Wenn `on`, startet MowMaster den Mäher bei Freigabe und `≥ 15 min` Restbudget automatisch und ruft ihn bei Gefahren (Regen, Hitze, Dämmerung, Ruhezeit), `max_run_time` oder erreichtem Tagesbudget sofort in die Station zurück. |
 | `switch.<name>_edge_cut_next` | Merkt für den nächsten Startbefehl einen Kantenschnitt vor (schaltet sich nach erfolgtem Start automatisch wieder zurück). |
 
 ### Tasten (`button`)

@@ -70,7 +70,13 @@ def discover_companion_sensors(
             dc = str(st.attributes.get("device_class", "")).lower() if st and st.attributes else ""
 
             if cid_low.startswith("binary_sensor.") and CONF_SENSOR_MOWER_RAIN not in discovered:
-                if any(k in cid_low for k in ("regensensor", "regen", "rain")) or dc == "moisture":
+                is_non_sensor_flag = any(
+                    x in cid_low for x in ("delay", "wait", "pause", "verzoeger", "verzöger", "warte")
+                )
+                if dc == "moisture" or (
+                    any(k in cid_low for k in ("regensensor", "regen", "rain"))
+                    and not is_non_sensor_flag
+                ):
                     discovered[CONF_SENSOR_MOWER_RAIN] = cid
             elif (
                 cid_low.startswith("sensor.")
@@ -124,7 +130,14 @@ def discover_companion_sensors(
             ):
                 # Always prefer "next rain" timestamp sensor over "current radar" sensor
                 discovered[CONF_SENSOR_RAIN_RADAR] = cid
-            elif CONF_SENSOR_RAIN_RADAR not in discovered and "radar" in cid_low:
+            elif (
+                CONF_SENSOR_RAIN_RADAR not in discovered
+                and "radar" in cid_low
+                and not any(
+                    x in cid_low
+                    for x in ("wahrscheinlichkeit", "probability", "update", "last_", "letzte", "dauer", "duration")
+                )
+            ):
                 discovered[CONF_SENSOR_RAIN_RADAR] = cid
             elif (
                 CONF_SENSOR_RAIN not in discovered

@@ -103,7 +103,7 @@
           "max_run_time": "Maximum runtime in minutes for a single run (0 = run until mower returns by battery level).",
           "multi_cycle": "Allows the mower to make additional runs after recharging if daily target budget is not yet met.",
           "edge_cut_interval": "Triggers edge trimming every N runs (e.g. 3 = every 3rd run).",
-          "edge_cut_service": "Optional Home Assistant service call for brand-specific boundary/edge cut.",
+          "edge_cut_service": "Optional Home Assistant service call (e.g. landroid_cloud.ots) or direct entity ID (button.*, script.*, switch.*) for brand-specific edge cutting.",
           "edge_cut_data": "Optional JSON parameters passed to the edge cut service call."
         }
       }
@@ -230,7 +230,7 @@
           "max_run_time": "Maximum runtime in minutes for a single run (0 = run until mower returns by battery level).",
           "multi_cycle": "Allows the mower to make additional runs after recharging if daily target budget is not yet met.",
           "edge_cut_interval": "Triggers edge trimming every N runs (e.g. 3 = every 3rd run).",
-          "edge_cut_service": "Optional Home Assistant service call for brand-specific boundary/edge cut.",
+          "edge_cut_service": "Optional Home Assistant service call (e.g. landroid_cloud.ots) or direct entity ID (button.*, script.*, switch.*) for brand-specific edge cutting.",
           "edge_cut_data": "Optional JSON parameters passed to the edge cut service call."
         }
       }

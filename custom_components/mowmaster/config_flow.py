@@ -400,15 +400,6 @@ class MowMasterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(f"mowmaster_{mower_entity}")
             self._abort_if_unique_id_configured()
 
-            # Set mower capacity default
-            mower_type = user_input.get(CONF_MOWER_TYPE, DEFAULT_MOWER_TYPE)
-            if CONF_MOWER_CAPACITY not in user_input:
-                user_input[CONF_MOWER_CAPACITY] = (
-                    DEFAULT_CAPACITY_SYSTEMATIC
-                    if mower_type == MOWER_TYPE_SYSTEMATIC
-                    else DEFAULT_CAPACITY_CHAOS
-                )
-
             configure_pro = bool(user_input.get(CONF_CONFIGURE_PRO, False))
             self._basic_data = {
                 k: v for k, v in user_input.items() if k != CONF_CONFIGURE_PRO
@@ -559,6 +550,24 @@ class MowMasterOptionsFlow(config_entries.OptionsFlow):
             old_weather = old_merged.get(CONF_WEATHER_ENTITY)
             new_mower = user_input.get(CONF_MOWER_ENTITY)
             new_weather = user_input.get(CONF_WEATHER_ENTITY)
+            old_type = old_merged.get(CONF_MOWER_TYPE, DEFAULT_MOWER_TYPE)
+            new_type = user_input.get(CONF_MOWER_TYPE, old_type)
+
+            # Reset capacity to the new mower type's default when it still holds the old default
+            if new_type != old_type:
+                old_default = (
+                    DEFAULT_CAPACITY_SYSTEMATIC
+                    if old_type == MOWER_TYPE_SYSTEMATIC
+                    else DEFAULT_CAPACITY_CHAOS
+                )
+                new_default = (
+                    DEFAULT_CAPACITY_SYSTEMATIC
+                    if new_type == MOWER_TYPE_SYSTEMATIC
+                    else DEFAULT_CAPACITY_CHAOS
+                )
+                current_cap = old_merged.get(CONF_MOWER_CAPACITY)
+                if current_cap is not None and float(current_cap) == float(old_default):
+                    opts[CONF_MOWER_CAPACITY] = new_default
 
             # Clear stale auto-discovered sensors when mower or weather entity changes
             if new_mower != old_mower or new_weather != old_weather:

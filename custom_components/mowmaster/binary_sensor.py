@@ -120,6 +120,8 @@ class RainMoistureBlockedBinarySensor(MowMasterBaseBinarySensor):
         return {
             "rain_active": self.coordinator.data.get("rain_blocked", False),
             "dew_wet": self.coordinator.data.get("dew_blocked", False),
+            "surface_wet": self.coordinator.data.get("surface_wet", False),
+            "dew_spread_low": self.coordinator.data.get("dew_spread_low", False),
             "moisture_score": moisture.moisture_score if moisture else None,
             "surface_description": moisture.state_description if moisture else None,
             "dew_spread_c": self.coordinator.data.get("dew_spread"),

@@ -103,7 +103,7 @@
           "max_run_time": "Maximale Dauer einer Einzelausfahrt in Minuten (0 bedeutet: Mäher fährt bis zur Akkugrenze).",
           "multi_cycle": "Erlaubt dem Mäher, nach dem Zwischenladen am selben Tag weiterzumähen, bis das Tagesbudget erfüllt ist.",
           "edge_cut_interval": "Startet jeden N-ten Mähzyklus als Kantenschnitt (z.B. 3 = jede 3. Ausfahrt).",
-          "edge_cut_service": "Optionaler Home Assistant Dienst für herstellerspezifischen Kantenschnitt.",
+          "edge_cut_service": "Optionaler Home Assistant Dienst (z.B. landroid_cloud.ots) oder direkte Entitäts-ID (button.*, script.*, switch.*) für herstellerspezifischen Kantenschnitt.",
           "edge_cut_data": "Optionale Parameter als JSON für den Kantenschnitt-Dienst."
         }
       }
@@ -230,7 +230,7 @@
           "max_run_time": "Maximale Dauer einer Einzelausfahrt in Minuten (0 bedeutet: Mäher fährt bis zur Akkugrenze).",
           "multi_cycle": "Erlaubt dem Mäher, nach dem Zwischenladen am selben Tag weiterzumähen, bis das Tagesbudget erfüllt ist.",
           "edge_cut_interval": "Startet jeden N-ten Mähzyklus als Kantenschnitt (z.B. 3 = jede 3. Ausfahrt).",
-          "edge_cut_service": "Optionaler Home Assistant Dienst für herstellerspezifischen Kantenschnitt.",
+          "edge_cut_service": "Optionaler Home Assistant Dienst (z.B. landroid_cloud.ots) oder direkte Entitäts-ID (button.*, script.*, switch.*) für herstellerspezifischen Kantenschnitt.",
           "edge_cut_data": "Optionale Parameter als JSON für den Kantenschnitt-Dienst."
         }
       }

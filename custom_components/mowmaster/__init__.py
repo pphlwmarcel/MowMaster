@@ -11,8 +11,16 @@ from homeassistant.const import ATTR_DATE
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, selector
+from homeassistant.helpers.storage import Store
 
-from .const import ATTR_CONFIG_ENTRY_ID, ATTR_MOISTURE_SCORE, DOMAIN, PLATFORMS
+from .const import (
+    ATTR_CONFIG_ENTRY_ID,
+    ATTR_MOISTURE_SCORE,
+    DOMAIN,
+    PLATFORMS,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
 from .coordinator import MowMasterCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -172,6 +180,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: MowMasterConfigEntry) -
                     hass.services.async_remove(DOMAIN, svc)
 
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: MowMasterConfigEntry) -> None:
+    """Remove persisted storage when a config entry is deleted."""
+    await Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry.entry_id}").async_remove()
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: MowMasterConfigEntry) -> None:
